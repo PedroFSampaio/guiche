@@ -4,7 +4,8 @@ Sistema local da unidade com usuário e senha, filas por atividade e painel da t
 
 ## Execução
 
-- Local: abra `Iniciar-Guiche-Local.cmd`, acesse http://127.0.0.1:5173.
+- Local no Windows: abra `Iniciar-Guiche-Local.cmd` e acesse http://127.0.0.1:5173. O iniciador procura o Node.js 24+ e compila se ainda não houver uma versão compilada. Se as dependências ainda não estiverem instaladas, rode `npm ci` na pasta do projeto.
+- Após atualizar o código, feche o servidor e rode `.\Iniciar-Guiche-Local.cmd build` no PowerShell antes de abrir o iniciador novamente.
 - Rede: após configurar os requisitos abaixo, abra `Iniciar-Guiche-Rede.cmd`.
 - Compilar: `npm run build`. Desenvolvimento: `npm run dev`. Testes: `npm test`.
 - Backup consistente com o sistema ligado: `npm run backup:local`.
