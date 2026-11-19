@@ -49,6 +49,8 @@ A conta original de reserva **Sampaio** mantém os privilégios administrativos,
 
 ## Atendimento e painel
 
+Na TV, o indicador **Próximo** mostra o código da senha aguardando. O nome do paciente aparece no anúncio quando ele é chamado; os dados pessoais da fila de espera não são enviados ao painel.
+
 Para ativar o autoatendimento, cadastre um acesso com a função **Tablet de autoatendimento** em **Equipe e acessos**. Abra o endereço do Guichê no tablet e entre com essa conta. Na tela da recepção, em **Tablets de autoatendimento**, clique em **Liberar tablet**. A mesma área permite desconectar o dispositivo. Ao expirar a sessão, entre e autorize novamente.
 
 O paciente informa nome completo e data de nascimento e toca em **Alto Custo**, **Retirada de medicamentos** ou **Entrega de documentos**. O botão toca um bipe e anuncia a atividade quando o áudio está disponível. A janela de confirmação mostra os dados e a opção escolhida. Após tocar em **Confirmar senha**, a senha entra na fila existente e é exibida na tela; o formulário é limpo para o próximo paciente. A equipe pode conferir a data de nascimento no atendimento, mas ela não aparece na TV nem no Excel. O tablet não consulta pacientes, histórico ou chat. A recepção continua disponível para correções e atendimento prioritário.
