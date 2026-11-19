@@ -114,7 +114,7 @@ test('conta original de reserva fica oculta e protegida contra outros administra
  const admin=auth.sessionMember(cookie(auth.login('admin','SenhaInicial123')))!;
  const root=sqlite.prepare("SELECT data FROM unit_state WHERE id='unit'").get()!;
  const meta=JSON.parse(String(root.data));
- const reserve={email:RESERVE_ADMIN_ID,name:'Administrador local',username:'sampaio',role:'admin',location:''};
+ const reserve={email:RESERVE_ADMIN_ID,name:'Administrador local',username:'sampaio',role:'admin' as const,location:''};
  meta.members.push(reserve);
  sqlite.prepare("UPDATE unit_state SET data=? WHERE id='unit'").run(JSON.stringify(meta));
  const before=String(sqlite.prepare("SELECT data FROM unit_state WHERE id='unit'").get()!.data);
@@ -125,8 +125,8 @@ test('conta original de reserva fica oculta e protegida contra outros administra
  assert.equal(String(sqlite.prepare("SELECT data FROM unit_state WHERE id='unit'").get()!.data),before);
  const state={members:meta.members,patients:[],announcements:[],counters:{}};
  assert.ok(!visibleQueue(state,admin,null).members!.some(m=>m.email===RESERVE_ADMIN_ID));
- assert.ok(!visibleQueue(state,reserve as any,null).members!.some(m=>m.email===RESERVE_ADMIN_ID));
- assert.equal(visibleQueue(state,reserve as any,null).me.role,'admin');
+ assert.ok(!visibleQueue(state,reserve,null).members!.some(m=>m.email===RESERVE_ADMIN_ID));
+ assert.equal(visibleQueue(state,reserve,null).me.role,'admin');
 });
 
 
@@ -137,4 +137,16 @@ test('mudança de função não deixa um atendimento pendente sem responsável a
  sqlite.prepare('INSERT INTO unit_state (id,data) VALUES (?,?)').run('p:role-change',JSON.stringify({owner:member.email,status:'serving'}));
  assert.throws(()=>auth.saveMember(admin,{id:member.email,name:member.name,username:'rolechange',role:'RM',location:'2'}),/pendentes/);
  assert.equal(auth.sessionMember(cookie(token))?.role,'AC');
+});
+
+test('pendência arquivada de outro dia não bloqueia alteração ou exclusão de acesso e mantém o histórico', async () => {
+ const {dayKey} = await import('../lib/queue.ts');
+ const admin = auth.sessionMember(cookie(auth.login('admin','SenhaInicial123')))!;
+ auth.saveMember(admin,{name:'Responsável anterior',username:'archived-user',password:'ArchivedPassword123',role:'AC',location:'1'});
+ const member = auth.sessionMember(cookie(auth.login('archived-user','ArchivedPassword123')))!;
+ const patient = JSON.stringify({owner:member.email,status:'serving',day:dayKey(Date.now()-86400000),name:'Paciente de ontem',calledByName:member.name,events:[]});
+ sqlite.prepare('INSERT INTO unit_state(id,data) VALUES (?,?)').run('p:archived-pending',patient);
+ assert.doesNotThrow(()=>auth.saveMember(admin,{id:member.email,name:member.name,username:'archived-user',role:'RM',location:'2'}));
+ assert.doesNotThrow(()=>auth.deleteMember(admin,member.email));
+ assert.equal(sqlite.prepare('SELECT data FROM unit_state WHERE id=?').get('p:archived-pending')!.data,patient);
 });

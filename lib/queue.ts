@@ -120,7 +120,7 @@ export function mutate(s: State, m: Member, b: QueueAction, now = Date.now()) {
     if (b.action === 'claimAnnouncement') {
         assert(admin || m.role === 'tv', 'Acesso exclusivo da TV.');
         assert(typeof b.lease === 'string' && b.lease.length < 100, 'Painel inválido.');
-        const active = s.announcements.find(a => a.started && !a.ended);
+        const active = s.announcements.find(a => a.day === day && a.started && !a.ended);
         if (active) {
             if (now - active.started! < 45000)
                 return active.lease === b.lease ? active : null;
@@ -152,7 +152,7 @@ export function mutate(s: State, m: Member, b: QueueAction, now = Date.now()) {
         const service = requireService(admin ? b.service : m.role);
         const p = s.patients.filter(p => p.service === service && p.status === 'waiting' && p.day === day).sort((a, b) => Number(b.priority) - Number(a.priority) || a.queued - b.queued)[0];
         assert(p, 'Nenhum paciente aguardando.');
-        const pending = s.patients.filter(x => x.owner === m.email && isPending(x));
+        const pending = s.patients.filter(x => x.day === day && x.owner === m.email && isPending(x));
         assert(!pending.length || b.acknowledge, 'Há atendimento pendente. Resolva ou confirme o aviso para continuar.');
         for (const old of pending) {
             if (old.id !== p.id && !old.subsequent.includes(p.id)) {

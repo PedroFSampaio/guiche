@@ -59,7 +59,9 @@ As filas seguem prioridade e ordem de entrada por atividade e dia, no fuso de S�
 
 O painel alterna suavemente entre rosa (Alto Custo), amarelo (Controlados/Retirada) e cinza (Documentos). O último paciente permanece até a próxima chamada. Anúncios são serializados com mínimo de sete segundos e espera pelo término da voz. Início e ausência exigem anúncio exibido. Depois do início, é possível encerrar ou concluir e encaminhar.
 
-Após ciência do aviso, uma pendência é encerrada após três outros pacientes distintos chamados pelo mesmo responsável, sem contar como atendimento realizado. Rechamadas não incrementam essa contagem. A virada de dia não apaga pendências.
+Após ciência do aviso, uma pendência do dia é encerrada após três outros pacientes distintos chamados pelo mesmo responsável, sem contar como atendimento realizado. Rechamadas não incrementam essa contagem. Às 00:00, no fuso de São Paulo, as listas e chamadas do dia anterior deixam de aparecer na recepção, atendimento e TV. A numeração do novo dia reinicia em 001 por atividade. Os registros anteriores, incluindo pendências, permanecem no histórico com a situação registrada, disponíveis para consulta e exportação; a virada não exclui pacientes do banco.
+
+Ao atualizar no Portainer, mantenha a mesma stack e o volume `guiche-data` montado em `/app/.local-data`. Reconstruir a imagem e recriar somente o serviço preserva o histórico. Antes de atualizar, faça um backup com `docker compose exec guiche node scripts/backup-local.mjs`. Não exclua o volume nem use `docker compose down -v`; criar outra stack pode criar outro volume vazio, sem acesso ao banco anterior. Na instalação local, preserve `.local-data` (ou o diretório definido em `GUICHE_DATA_DIR`).
 
 Voz e ding-dong são controles independentes na recepção/administração. O navegador pode exigir uma interação inicial na TV para liberar áudio. A voz usa apenas uma voz local em português disponível no equipamento. Volume, voz e reprodução precisam ser conferidos na TV física. Tela cheia é configurada no navegador/equipamento; o painel não oferece Sair nem Tela cheia.
 

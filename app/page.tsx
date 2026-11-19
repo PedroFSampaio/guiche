@@ -9,7 +9,7 @@ import { KioskScreen } from '../components/kiosk-screen';
 import { Login, Team, signOut, DeviceControls } from '../components/local-access';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Users, Monitor, History, HeartPulse, ClipboardList, Settings, type LucideIcon } from 'lucide-react';
-import { SERVICES, spokenName, isPending, type Service, type Patient, type Member, type Announcement } from '../lib/queue';
+import { SERVICES, dayKey, spokenName, isPending, type Service, type Patient, type Member, type Announcement } from '../lib/queue';
 type Data = {
     tvPending?: boolean;
     kioskPending?: boolean;
@@ -53,10 +53,17 @@ export default function Home() {
     const refreshSequence = useRef(0);
     const initialized = useRef(false);
     const previousRole = useRef('');
+    const previousDay = useRef('');
     const refresh = useCallback(async () => { const sequence = ++refreshSequence.current; try {
         const j = await api(undefined, view === 'history' ? day : '');
         if (sequence !== refreshSequence.current)
             return;
+        if (j.day && previousDay.current && previousDay.current !== j.day) {
+            setAck(false);
+            setEditing(null);
+            setNotice('');
+        }
+        if (j.day) previousDay.current = j.day;
         setData(j);
         setOnline(true);
         if (!j.me)
@@ -213,8 +220,9 @@ function TV({ data, online }: {
     finally {
         handling.current = false;
     } }; void tick(); const timer = setInterval(() => void tick(), 1500); return () => { stopped = true; clearInterval(timer); window.speechSynthesis?.cancel(); }; }, [preferences, ready, beep]);
-    const displayed = lastDisplayedAnnouncement(data.announcements ?? [], current);
-    const waiting = (data.patients ?? []).filter(p => p.status === 'waiting');
-    const recent = (data.announcements ?? []).filter(a => a.started && a.id !== displayed?.id).slice(-6).reverse();
+    const today = data.day || dayKey(now);
+    const displayed = lastDisplayedAnnouncement(data.announcements ?? [], current, today);
+    const waiting = data.day === today ? (data.patients ?? []).filter(p => p.status === 'waiting') : [];
+    const recent = (data.announcements ?? []).filter(a => a.day === today && a.started && a.id !== displayed?.id).slice(-6).reverse();
     return <TelevisionScreen current={displayed} recent={recent} waiting={waiting} enabled={!blocked} now={now} warning={!online ? 'Sem conexão. Aguardando reconexão.' : error || audioError || undefined} onEnable={() => void unlock()}/>;
 }

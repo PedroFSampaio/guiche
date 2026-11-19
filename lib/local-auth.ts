@@ -1,7 +1,7 @@
 import { isReserveAdmin, RESERVE_ADMIN_ID } from './reserve-admin.ts';
 import { randomBytes, scryptSync, timingSafeEqual, createHash, randomUUID } from 'node:crypto';
 import { sqlite } from './local-env.ts';
-import type { Member, Patient, Announcement } from './queue.ts';
+import { dayKey, type Member, type Patient, type Announcement } from './queue.ts';
 sqlite.exec(`CREATE TABLE IF NOT EXISTS credentials (member TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, member TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS login_attempts (username TEXT PRIMARY KEY, attempts INTEGER NOT NULL, until INTEGER NOT NULL);`);
@@ -163,7 +163,7 @@ export function saveMember(actor: Member, body: {
             throw Error('Este nome de usuário já está em uso.');
         if (existing && existing.role !== body.role) {
             const patients = [...(meta.patients ?? []), ...sqlite.prepare("SELECT data FROM unit_state WHERE id LIKE 'p:%'").all().map(r => JSON.parse(String(r.data)) as Patient)];
-            if (patients.some(p => p.owner === id && ['calling', 'serving'].includes(p.status)))
+            if (patients.some(p => p.owner === id && (!p.day || p.day >= dayKey()) && ['calling', 'serving'].includes(p.status)))
                 throw Error('Finalize ou transfira os atendimentos pendentes antes de alterar a função.');
         }
         const member = { email: id, username, name, role: body.role, location };
@@ -240,7 +240,7 @@ export function deleteMember(actor: Member, id: unknown) {
             throw Error('Mantenha pelo menos um administrador.');
         const rows = sqlite.prepare("SELECT data FROM unit_state WHERE id LIKE 'p:%'").all();
         const patients = [...(meta.patients ?? []), ...rows.map(r => JSON.parse(String(r.data)))];
-        if (patients.some(p => p.owner === id && ['calling', 'serving'].includes(p.status)))
+        if (patients.some(p => p.owner === id && (!p.day || p.day >= dayKey()) && ['calling', 'serving'].includes(p.status)))
             throw Error('Finalize ou transfira os atendimentos pendentes deste funcionário antes de excluir o acesso.');
         const credential = sqlite.prepare('SELECT username FROM credentials WHERE member=?').get(id);
         sqlite.prepare('DELETE FROM sessions WHERE member=?').run(id);
