@@ -1,4 +1,6 @@
 "use client";
+import { UpdateNotes } from '../components/update-notes';
+import packageInfo from '../package.json';
 import { configurePatientVoice } from '../lib/patient-voice';
 import { useTelevisionAudio } from '../hooks/use-television-audio';
 import { lastDisplayedAnnouncement } from '../lib/displayed-announcement';
@@ -174,7 +176,7 @@ export default function Home() {
         setAck(false); }}>Chamar próximo paciente · {waiting.filter(p => p.service === service).length} aguardando</button></section><div className="columns" style={{ marginTop: 24 }}><section className="card"><h2>Meus atendimentos pendentes</h2>{pending.length ? pending.map(p => row(p)) : <div className="empty"><ClipboardList /><p>Nenhum atendimento pendente.</p></div>}</section><section className="card"><h2>Fila de espera</h2>{waiting.filter(p => p.service === service).map(p => row(p))}{!waiting.some(p => p.service === service) && <p>Nenhum paciente aguardando.</p>}<h2 style={{ marginTop: 24 }}>Ausentes</h2>{patients.filter(p => p.status === 'absent' && p.service === service).map(p => row(p))}</section></div></>}
  {view === 'history' && <><div className="toolbar"><button className="secondary" disabled={busy || !online} onClick={() => void exportHistory()}>Exportar Excel do dia</button><input type="date" aria-label="Dia do histórico" value={day || data.day || ''} onChange={e => setDay(e.target.value)} style={{ width: 180, margin: 0 }}/>{(data.dates ?? []).map(d => <button key={d} className={'datebutton ' + ((day || data.day) === d ? 'selected' : '')} onClick={() => setDay(d)}>{date(d)}</button>)}</div><section className="card"><h2>{date(day || data.day || '')} · {patients.filter(p => p.day === (day || data.day)).length} registros</h2><p className="muted">Ordem de chegada. Pacientes transferidos aparecem somente na atividade final.</p>{patients.filter(p => p.day === (day || data.day)).sort((a, b) => a.created - b.created).map(p => row(p, true))}{!patients.length && <p>Ainda não há registros nesta data.</p>}</section></>}
  {view === 'settings' && admin && <><DeviceControls /><Team members={data.members ?? []} refresh={refresh} currentMemberId={me.email}/></>}
- </main>{!isReserveAdmin(me) && <InternalChat key={me.email} memberId={me.email}/>}</div>;
+ <UpdateNotes version={packageInfo.version}/></main>{!isReserveAdmin(me) && <InternalChat key={me.email} memberId={me.email}/>}</div>;
 }
 function TV({ data, online }: {
     data: Data;

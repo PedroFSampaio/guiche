@@ -1,4 +1,4 @@
-# Guichê — versão de testes 0.2.0-test.1
+# Guichê — versão 1.0.0
 
 Sistema local da unidade com usuário e senha, filas por atividade e painel da televisão. Requer Node.js 24 ou superior e dependências instaladas.
 
@@ -53,7 +53,7 @@ Na TV, o indicador **Próximo** mostra o código da senha aguardando. O nome do 
 
 Para ativar o autoatendimento, cadastre um acesso com a função **Tablet de autoatendimento** em **Equipe e acessos**. Abra o endereço do Guichê no tablet e entre com essa conta. Na tela da recepção, em **Tablets de autoatendimento**, clique em **Liberar tablet**. A mesma área permite desconectar o dispositivo. Ao expirar a sessão, entre e autorize novamente.
 
-O paciente informa nome completo e data de nascimento e toca em **Alto Custo**, **Retirada de medicamentos** ou **Entrega de documentos**. O botão toca um bipe e anuncia a atividade quando o áudio está disponível. A janela de confirmação mostra os dados e a opção escolhida. Após tocar em **Confirmar senha**, a senha entra na fila existente e é exibida na tela; o formulário é limpo para o próximo paciente. A equipe pode conferir a data de nascimento no atendimento, mas ela não aparece na TV nem no Excel. O tablet não consulta pacientes, histórico ou chat. A recepção continua disponível para correções e atendimento prioritário.
+O paciente informa apenas o nome (simples ou completo, em texto livre, até 160 caracteres) e toca em **Alto Custo**, **Retirada de medicamentos** ou **Entrega de documentos**. O botão toca um bipe e anuncia a atividade quando o áudio está disponível. A janela de confirmação mostra os dados e a opção escolhida. Após tocar em **Confirmar senha**, a senha entra na fila existente e é exibida na tela; o formulário é limpo para o próximo paciente. O tablet não consulta pacientes, histórico ou chat. A recepção continua disponível para correções e atendimento prioritário.
 
 As filas seguem prioridade e ordem de entrada por atividade e dia, no fuso de São Paulo. Transferências e atividades adicionais mantêm o registro do paciente. Cancelamentos, ausências e conclusões permanecem no histórico. O Excel informa chegada, chamada, início, responsável e resultado.
 
@@ -67,7 +67,7 @@ Voz e ding-dong são controles independentes na recepção/administração. O na
 
 ## Validação
 
-Consulte `outputs/revisao/REVISAO.md` e os resultados na mesma pasta. A carga simulada com 12 atendentes não substitui a homologação em equipamentos físicos ou testes prolongados com histórico volumoso. Para grande volume acumulado, ainda será necessário evoluir consultas por dia/setor e paginação. Esta edição é destinada à homologação local supervisionada; os resultados não garantem disponibilidade de 99%.
+Consulte [a validação da versão 1.0.0](docs/VALIDACAO-1.0.0.md) para resultados, correções e limites dos testes. A publicação no GitHub não substitui a conferência de áudio, rede e equipamentos na unidade.
 
 ## Chat interno
 

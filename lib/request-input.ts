@@ -8,7 +8,7 @@ const staffQueueInput = z.object({
     lease: z.string().min(1).max(99).optional(), location: z.string().max(80).optional()
 }).strict();
 export const queueInput = z.union([staffQueueInput, z.object({
-    action: z.literal('kioskCheckIn'), name: z.string().max(160), birthDate: z.string().length(10),
+    action: z.literal('kioskCheckIn'), name: z.string().trim().min(1).max(160),
     service, requestId: z.string().uuid(),
 }).strict()]);
 export const authInput = z.discriminatedUnion('action', [

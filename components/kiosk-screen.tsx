@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, ClipboardList, HeartPulse, Pill, Tablet } from 'lucide-react';
-import { SERVICES, validBirthDate, type Service } from '../lib/queue';
+import { SERVICES, type Service } from '../lib/queue';
 import { configurePatientVoice } from '../lib/patient-voice';
 
 const activities = [
@@ -27,10 +27,9 @@ function announceService(service: Service) {
 
 export function KioskScreen({ online, pending = false }: { online: boolean; pending?: boolean }) {
     const [name, setName] = useState('');
-    const [birth, setBirth] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
-    const [selection, setSelection] = useState<{ name: string; birthDate: string; service: Service } | null>(null);
+    const [selection, setSelection] = useState<{ name: string; service: Service } | null>(null);
     const [ticket, setTicket] = useState<{ code: string; service: Service } | null>(null);
     const form = useRef<HTMLFormElement>(null);
     const retry = useRef<{ signature: string; requestId: string } | null>(null);
@@ -68,12 +67,12 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
     }
 
     useEffect(() => {
-        if (busy || pending || (!ticket && !name && !birth && !error)) return;
+        if (busy || pending || (!ticket && !name && !error)) return;
         let timer: ReturnType<typeof setTimeout>;
         const restart = () => {
             clearTimeout(timer);
             timer = setTimeout(() => {
-                setName(''); setBirth(''); setError(''); setSelection(null); setTicket(null); retry.current = null;
+                setName(''); setError(''); setSelection(null); setTicket(null); retry.current = null;
             }, ticket ? 25_000 : 90_000);
         };
         restart();
@@ -84,7 +83,7 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
             window.removeEventListener('pointerdown', restart);
             window.removeEventListener('keydown', restart);
         };
-    }, [birth, busy, error, name, pending, selection, ticket]);
+    }, [busy, error, name, pending, selection, ticket]);
 
     useEffect(() => { if (ticket) ticketHeading.current?.focus(); }, [ticket]);
     useEffect(() => {
@@ -99,19 +98,13 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
         const service = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value as Service;
         if (!Object.hasOwn(SERVICES, service)) return;
         const fullName = name.trim().replace(/\s+/g, ' ');
-        const birthDate = birth.split('/').reverse().join('-');
-        if (fullName.split(' ').filter(word => /\p{L}/u.test(word)).length < 2) {
-            setError('Informe seu nome completo.');
+        if (!fullName) {
+            setError('Informe seu nome.');
             form.current?.querySelector<HTMLInputElement>('[name="name"]')?.focus();
             return;
         }
-        if (!validBirthDate(birthDate)) {
-            setError('Informe uma data de nascimento válida no formato dia/mês/ano.');
-            form.current?.querySelector<HTMLInputElement>('[name="birthDate"]')?.focus();
-            return;
-        }
         setError('');
-        setSelection({ name: fullName, birthDate, service });
+        setSelection({ name: fullName, service });
     }
 
     function editSelection() {
@@ -122,17 +115,17 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
 
     async function confirmTicket() {
         if (!selection || sending.current || !online) return;
-        const { name: fullName, birthDate, service } = selection;
+        const { name: fullName, service } = selection;
         sending.current = true;
         setError('');
         setBusy(true);
         try {
-            const signature = JSON.stringify([fullName, birthDate, service]);
+            const signature = JSON.stringify([fullName, service]);
             if (retry.current?.signature !== signature)
                 retry.current = { signature, requestId: crypto.randomUUID() };
             const response = await fetch('/api/queue', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
-                body: JSON.stringify({ action: 'kioskCheckIn', name: fullName, birthDate, service, requestId: retry.current.requestId }),
+                body: JSON.stringify({ action: 'kioskCheckIn', name: fullName, service, requestId: retry.current.requestId }),
             });
             const data = await response.json() as { error?: string; result?: { code?: string } };
             if (!response.ok || !data.result?.code) {
@@ -140,7 +133,7 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
                 return;
             }
             retry.current = null;
-            setName(''); setBirth('');
+            setName('');
             dialog.current?.close();
             setSelection(null);
             setTicket({ code: data.result.code, service });
@@ -164,17 +157,13 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
                 <button className="primary" onClick={() => setTicket(null)}>Concluir</button>
             </section> : <section className="card kiosk-form">
                 <h1>Retire sua senha</h1>
-                <p>Preencha seus dados e toque na opção de atendimento que você precisa.</p>
+                <p>Digite seu nome e toque na opção de atendimento que você precisa.</p>
                 {error && !selection && <p className="error" role="alert">{error}</p>}
                 <form ref={form} onSubmit={selectService} autoComplete="off" onKeyDown={e => {
                     if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement) e.preventDefault();
                 }}>
                     <div className="kiosk-fields">
-                        <label>Nome completo<input name="name" required maxLength={160} autoCapitalize="words" autoComplete="off" value={name} onChange={e => setName(e.target.value)} readOnly={busy}/></label>
-                        <label>Data de nascimento<input name="birthDate" required inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} value={birth} readOnly={busy} onChange={e => {
-                            const digits = e.target.value.replace(/\D/g, '').slice(0, 8);
-                            setBirth([digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/'));
-                        }}/></label>
+                        <label>Nome<input placeholder="Digite seu nome" name="name" required maxLength={160} autoCapitalize="words" autoComplete="off" value={name} onChange={e => setName(e.target.value)} readOnly={busy}/></label>
                     </div>
                     <fieldset disabled={busy || !online}>
                         <legend>Toque para escolher sua senha</legend>
@@ -187,8 +176,7 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
                         <h2 id="kiosk-confirm-title">Confira seus dados</h2>
                         <p>Confirme para emitir sua senha e entrar na fila.</p>
                         <dl>
-                            <dt>Nome completo</dt><dd>{selection.name}</dd>
-                            <dt>Data de nascimento</dt><dd>{selection.birthDate.split('-').reverse().join('/')}</dd>
+                            <dt>Nome</dt><dd>{selection.name}</dd>
                             <dt>Atendimento escolhido</dt><dd>{SERVICES[selection.service]} · {activities.find(activity => activity.id === selection.service)?.color}</dd>
                         </dl>
                         {!online && <p className="error" role="alert">Sem conexão. Aguarde para confirmar.</p>}

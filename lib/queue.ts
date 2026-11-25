@@ -96,13 +96,11 @@ export function mutate(s: State, m: Member, b: QueueAction, now = Date.now()) {
         const kiosk = b.action === 'kioskCheckIn';
         assert(kiosk ? m.role === 'kiosk' : reception, kiosk ? 'Acesso exclusivo do tablet.' : 'Somente a recepção pode cadastrar.');
         const name = String(b.name || '').trim().replace(/\s+/g, ' ');
-        assert(name.length >= 2 && name.length <= 160, 'Informe um nome entre 2 e 160 caracteres.');
+        assert(name.length >= (kiosk ? 1 : 2) && name.length <= 160, kiosk ? 'Informe seu nome (até 160 caracteres).' : 'Informe um nome entre 2 e 160 caracteres.');
         const service = requireService(b.service);
         const next = !kiosk && Array.isArray(b.next) ? [...new Set<Service>(b.next)] : [];
         assert(next.every(x => Object.hasOwn(SERVICES, x) && x !== b.service), 'Próximas atividades inválidas.');
         if (kiosk) {
-            assert(name.split(' ').filter(word => /\p{L}/u.test(word)).length >= 2, 'Informe seu nome completo.');
-            assert(b.birthDate && validBirthDate(b.birthDate, now), 'Informe uma data de nascimento válida.');
             assert(b.requestId, 'Solicitação inválida.');
             const receipt = s.patients.find(p => p.kioskReceipt?.memberId === m.email && p.kioskReceipt.requestId === b.requestId)?.kioskReceipt;
             if (receipt)
@@ -110,7 +108,6 @@ export function mutate(s: State, m: Member, b: QueueAction, now = Date.now()) {
         }
         const p: Patient = { id: crypto.randomUUID(), day, ...allocate(s, service, day), name, service, next, priority: !kiosk && !!b.priority, created: now, queued: now, status: 'waiting', subsequent: [], events: [] };
         if (kiosk) {
-            p.birthDate = b.birthDate;
             p.kioskReceipt = { memberId: m.email, requestId: b.requestId!, code: p.code };
         }
         event(p, kiosk ? 'Chegada registrada no autoatendimento.' : `Chegada registrada por ${m.name}`, now);
@@ -178,10 +175,11 @@ export function mutate(s: State, m: Member, b: QueueAction, now = Date.now()) {
     const p = s.patients.find(p => p.id === b.id);
     assert(p, 'Paciente não encontrado.');
     assert(admin || m.role === 'reception' || p!.service === m.role, 'Você não tem acesso a esta atividade.');
+    assert(p!.day === day, 'Este atendimento pertence a outro dia. Registre uma nova chegada.');
     if (b.action === 'edit') {
         assert(reception && p!.status === 'waiting', 'Somente pacientes aguardando podem ser corrigidos.');
         const name = String(b.name || '').trim().replace(/\s+/g, ' ');
-        assert(name.length >= 2 && name.length <= 160, 'Nome inválido.');
+        assert(name.length >= 1 && name.length <= 160, 'Nome inválido.');
         p!.name = name;
         p!.priority = !!b.priority;
         event(p!, `Cadastro corrigido por ${m.name}`, now);
@@ -207,6 +205,11 @@ export function mutate(s: State, m: Member, b: QueueAction, now = Date.now()) {
         p!.status = 'waiting';
         p!.queued = now;
         p!.owner = undefined;
+        p!.calledByName = undefined;
+        p!.calledByUsername = undefined;
+        p!.called = undefined;
+        p!.announced = undefined;
+        p!.started = undefined;
         p!.closed = undefined;
         p!.subsequent = [];
         event(p!, 'Paciente reinserido na fila com a mesma senha.', now);

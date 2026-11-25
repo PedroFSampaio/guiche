@@ -1,6 +1,5 @@
 export async function register() {
-    if (process.env.NEXT_RUNTIME !== 'nodejs')
-        return;
+    if (process.env.NEXT_RUNTIME === 'nodejs') {
     if (process.env.NEXT_PHASE === 'phase-production-build' || process.env.GUICHE_BUILD === '1')
         return;
     const username = process.env.GUICHE_ADMIN_USER;
@@ -14,5 +13,6 @@ export async function register() {
     }
     catch (error) {
         console.error('Falha ao criar administrador padrão:', error instanceof Error ? error.message : error);
+    }
     }
 }

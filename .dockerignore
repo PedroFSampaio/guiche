@@ -12,3 +12,8 @@ coverage
 *.pem
 npm-debug.log*
 .DS_Store
+
+# Local caches, preview databases and tooling must never enter the image.
+.*/
+npm.cmd
+*.tsbuildinfo

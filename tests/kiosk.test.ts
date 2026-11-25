@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { emptyState, mutate, validBirthDate, type Member } from '../lib/queue.ts';
+import { emptyState, mutate, type Member } from '../lib/queue.ts';
 import { queueInput } from '../lib/request-input.ts';
 import { visibleQueue } from '../lib/visible-queue.ts';
 import { canChat } from '../lib/chat.ts';
@@ -11,7 +11,7 @@ const kiosk: Member = { email: 'tablet', name: 'Tablet', role: 'kiosk', location
 const reception: Member = { email: 'reception', name: 'Recepção', role: 'reception', location: '' };
 const tv: Member = { email: 'tv', name: 'TV', role: 'tv', location: '' };
 const now = Date.parse('2026-11-11T01:00:00Z');
-const checkIn = { action: 'kioskCheckIn', name: '  Maria   da Silva ', birthDate: '2000-02-29', service: 'AC' as const, requestId: randomUUID() };
+const checkIn = { action: 'kioskCheckIn', name: '  Maria   da Silva ', service: 'AC' as const, requestId: randomUUID() };
 
 test('tablet emite senha na mesma fila e repetir uma solicitação não duplica o cadastro', () => {
     const state = emptyState();
@@ -19,7 +19,7 @@ test('tablet emite senha na mesma fila e repetir uma solicitação não duplica 
     assert.deepEqual(mutate(state, kiosk, checkIn, now), { code: 'AC-002' });
     const patient = state.patients[1];
     assert.equal(patient.name, 'Maria da Silva');
-    assert.equal(patient.birthDate, '2000-02-29');
+    assert.equal(patient.birthDate, undefined);
     assert.equal(patient.priority, false);
     assert.deepEqual(patient.next, []);
     assert.deepEqual(mutate(state, kiosk, checkIn, now + 1), { code: 'AC-002' });
@@ -28,13 +28,12 @@ test('tablet emite senha na mesma fila e repetir uma solicitação não duplica 
     assert.deepEqual(mutate(state, kiosk, checkIn, now + 3), { code: 'AC-002' });
 });
 
-test('rejeita datas inválidas, campos extras e acesso do tablet a ações da equipe', () => {
+test('rejeita nomes vazios ou longos, campos extras e acesso do tablet a ações da equipe', () => {
     const state = emptyState();
-    for (const date of ['2001-02-29', '2000-04-31', '1900-02-29', '2026-11-11', '29/02/2000']) {
-        assert.equal(validBirthDate(date, now), false);
-        assert.throws(() => mutate(state, kiosk, { ...checkIn, birthDate: date }, now), /nascimento/);
+    for (const name of ['', '   ', 'a'.repeat(161)]) {
+        assert.equal(queueInput.safeParse({ ...checkIn, name }).success, false);
+        assert.throws(() => mutate(state, kiosk, { ...checkIn, name }, now), /nome/);
     }
-    assert.throws(() => mutate(state, kiosk, { ...checkIn, name: 'Maria' }, now), /nome completo/);
     assert.throws(() => mutate(state, reception, checkIn, now), /exclusivo do tablet/);
     assert.throws(() => mutate(state, kiosk, { ...checkIn, action: 'create' }, now), /restrito/);
     assert.throws(() => mutate(state, kiosk, { action: 'claimAnnouncement', lease: 'test' }, now), /restrito/);
@@ -60,4 +59,12 @@ test('tablet exige liberação própria e pode ser desconectado pela recepção'
     assert.equal(sessionMember(cookie)?.role, 'kiosk');
     controlKiosk(reception, String(session.id), false);
     assert.equal(sessionMember(cookie, true), null);
+});
+
+test('tablet aceita nome livre sem nascimento', () => {
+ for (const name of ['Maria', 'A', 'Maria da Silva', '123', 'Ana 🌷', '<nome>']) {
+ const state = emptyState(); const input = { ...checkIn, name, requestId: randomUUID() };
+ assert.equal(queueInput.safeParse(input).success, true); mutate(state, kiosk, input, now);
+ assert.equal(state.patients[0].name, name); assert.equal(state.patients[0].birthDate, undefined);
+ }
 });
