@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createServiceGateway } from './service-gateway.mjs';
-import { prepareLabAdministrator } from './lab-bootstrap.mjs';
 import { PUBLIC_LAB_URL } from '../laboratorio/deployment.config.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -39,13 +38,11 @@ schedule('Guichê', () => ({
   env: { ...process.env, GUICHE_LOCAL: '1', GUICHE_BUILD: '0', GUICHE_DIST_DIR: process.env.GUICHE_DIST_DIR || '.next-local', NEXT_TELEMETRY_DISABLED: '1' }
 }));
 schedule('Laboratório', () => {
-  const initial = prepareLabAdministrator({ dbPath: labDb, dataDir: labDataDir, username: process.env.LAB_ADMIN_USER || 'admin', password: process.env.LAB_ADMIN_PASSWORD });
-  if (initial.generated) console.log(`Acesso inicial do laboratório disponível no arquivo privado: ${initial.credentialFile}`);
   return {
     args: [path.join(root, 'laboratorio/scripts/start-production.mjs')],
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(labPort), DB_PATH: labDb,
       PUBLIC_URL: PUBLIC_LAB_URL, BASE_PATH: '/lab', COOKIE_SECURE: '1',
-      ADMIN_USERNAME: initial.username || 'admin', ADMIN_PASSWORD: initial.password || '' }
+      ADMIN_PASSWORD: '' }
   };
 });
 gateway.listen(port, process.env.HOST || '0.0.0.0', () => console.log(`Guichê e laboratório na porta ${port}; laboratório: ${PUBLIC_LAB_URL}`));

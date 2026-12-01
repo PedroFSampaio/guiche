@@ -65,6 +65,10 @@ test('Iniciador real de produção serve /lab, redireciona e emite cookies Secur
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get('location'), '/lab/');
   assert.equal((await fetch(origin + '/api/config')).status, 404);
+  const config = await (await fetch(origin + '/lab/api/config')).json();
+  assert.equal(config.bootstrap, true);
+  const setup = await fetch(origin + '/lab/api/bootstrap', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': config.bootstrapToken }, body: JSON.stringify({ name: 'Gestão de teste', username: 'admin', password: env.ADMIN_PASSWORD, confirmPassword: env.ADMIN_PASSWORD }) });
+  assert.equal(setup.status, 201);
   const login = await fetch(origin + '/lab/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: env.ADMIN_PASSWORD }) });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie');

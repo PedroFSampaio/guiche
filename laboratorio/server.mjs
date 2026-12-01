@@ -84,6 +84,9 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
   const roles = (user, ...allowed) => { if (!allowed.includes(user.role)) fail('Seu perfil não tem permissão para esta operação.', 403); };
   const ownLab = (user, labId) => { roles(user, 'admin', 'lab'); if (user.role === 'lab' && user.org_id !== Number(labId)) fail('Acesso restrito ao seu laboratório.', 403); };
   const org = (id, type) => { const row = get('SELECT * FROM orgs WHERE id=? AND type=? AND active=1 AND deleted=0', integer(id, 'Instituição'), type); if (!row) fail('Instituição não encontrada ou inativa.', 404); return row; };
+  // Inactive administrators still count: disabling an account must not reopen setup.
+  const needsAdministrator = () => !get("SELECT 1 FROM users WHERE role='admin' AND deleted=0 LIMIT 1");
+  const setupToken = randomBytes(32).toString('hex');
   const templateConfig = b => { const mode = b.mode; if (!['arrival', 'timed'].includes(mode)) fail('Modalidade inválida.'); const start = str(b.start, 'Início', 5), end = str(b.end, 'Fim', 5); if (timeMinutes(start) >= timeMinutes(end)) fail('O fim deve ser posterior ao início.'); const capacity = integer(b.capacity, 'Capacidade', 1, 1000), interval = integer(b.interval ?? 10, 'Intervalo', 1, 240), perSlot = integer(b.per_slot ?? 1, 'Pacientes por horário', 1, 100); if (mode === 'timed' && Math.ceil(capacity / perSlot) * interval > timeMinutes(end) - timeMinutes(start)) fail('O período não comporta essa quantidade de pacientes e intervalo.'); return { mode, start, end, capacity, interval, per_slot: perSlot }; };
   const createAgenda = (labId, date, config) => {
     const c = templateConfig(config);
@@ -93,13 +96,13 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
     return id;
   };
   if (!get('SELECT id FROM users LIMIT 1')) {
-    if (!demo && (!adminPassword || adminPassword.length < 8)) { db.close(); fail('No primeiro início, defina ADMIN_PASSWORD com pelo menos 8 caracteres ou execute npm run demo para testar.'); }
+    if (!demo && adminPassword && adminPassword.length < 8) { db.close(); fail('ADMIN_PASSWORD deve ter pelo menos 8 caracteres.'); }
     const initialUsername = demo ? 'admin' : String(adminUsername).trim().toLowerCase();
     if (!/^[a-z0-9._-]{3,80}$/.test(initialUsername)) { db.close(); fail('Usuário administrativo inicial inválido.'); }
     tx(() => {
-      run('INSERT INTO meta(key,value) VALUES(?,?)', 'demo', demo ? '1' : '0');
-      run('INSERT INTO users(name,username,password,role) VALUES(?,?,?,?)', 'Gestão Municipal', initialUsername, passwordHash(demo ? 'Teste@12345' : adminPassword), 'admin');
-      for (const [name, instructions] of [['Hemograma','Confirme o preparo com a equipe da UBS.'],['Glicemia','Siga o preparo informado pela equipe responsável.'],['Colesterol total','Siga o preparo informado pela equipe responsável.'],['Triglicerídeos','Siga o preparo informado pela equipe responsável.'],['TSH','Confirme as orientações com a equipe responsável.'],['Urina tipo I','Solicite à UBS as orientações de coleta.']]) run('INSERT INTO exams(name,instructions) VALUES(?,?)', name, instructions);
+      run('INSERT OR IGNORE INTO meta(key,value) VALUES(?,?)', 'demo', demo ? '1' : '0');
+      if (demo || adminPassword) run('INSERT INTO users(name,username,password,role) VALUES(?,?,?,?)', 'Gestão Municipal', initialUsername, passwordHash(demo ? 'Teste@12345' : adminPassword), 'admin');
+      for (const [name, instructions] of [['Hemograma','Confirme o preparo com a equipe da UBS.'],['Glicemia','Siga o preparo informado pela equipe responsável.'],['Colesterol total','Siga o preparo informado pela equipe responsável.'],['Triglicerídeos','Siga o preparo informado pela equipe responsável.'],['TSH','Confirme as orientações com a equipe responsável.'],['Urina tipo I','Solicite à UBS as orientações de coleta.']]) run('INSERT OR IGNORE INTO exams(name,instructions) VALUES(?,?)', name, instructions);
       if (demo) {
         for (const [i, name] of ['Laboratório Central','Laboratório São Lucas','Laboratório Vida'].entries()) {
           const labId = Number(run('INSERT INTO orgs(name,type,address) VALUES(?,?,?)', name, 'lab', `Rua de Demonstração, ${100 + i} — Centro (endereço fictício)`).lastInsertRowid);
@@ -183,7 +186,30 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
         try { body = JSON.parse(raw || '{}'); } catch { fail('JSON inválido.'); }
         if (!body || Array.isArray(body) || typeof body !== 'object') fail('Corpo inválido.');
       }
-      if (route === '/api/config' && method === 'GET') return json(res,200,{ demo: demoDatabase, today: businessDate(), retention: reportRetention(businessDate()) });
+      if (route === '/api/config' && method === 'GET') {
+        const bootstrap = needsAdministrator();
+        return json(res,200,{ demo: demoDatabase, today: businessDate(), retention: reportRetention(businessDate()), bootstrap, ...(bootstrap ? { bootstrapToken: setupToken } : {}) });
+      }
+      if (route === '/api/bootstrap' && method === 'POST') {
+        if (!needsAdministrator()) fail('O administrador já foi cadastrado. Entre com seu usuário e senha.', 409);
+        if (req.headers['x-csrf-token'] !== setupToken) fail('Atualize a página para iniciar o cadastro.', 403);
+        if (req.headers.origin && req.headers.origin !== `${secureCookies ? 'https' : 'http'}://${req.headers.host}`)
+          fail('Origem não autorizada.', 403);
+        const name = str(body.name, 'Nome', 200);
+        const username = str(body.username, 'Usuário', 80).toLowerCase();
+        if (!/^[a-z0-9._-]{3,80}$/.test(username)) fail('Usuário deve ter entre 3 e 80 letras sem acento, números, ponto, hífen ou sublinhado.');
+        const password = str(body.password, 'Senha', 200);
+        if (password.length < 12 || password !== body.password) fail('Use uma senha de 12 a 200 caracteres, sem espaços nas extremidades.');
+        if (body.confirmPassword !== password) fail('As senhas não coincidem.');
+        const passwordValue = passwordHash(password);
+        tx(() => {
+          if (!needsAdministrator()) fail('O administrador já foi cadastrado. Entre com seu usuário e senha.', 409);
+          if (get('SELECT 1 FROM users WHERE username=?', username)) fail('Este usuário já está em uso. Escolha outro nome de acesso.', 409);
+          const id = Number(run("INSERT INTO users(name,username,password,role,org_id) VALUES(?,?,?,'admin',NULL)", name, username, passwordValue).lastInsertRowid);
+          audit({ id }, 'created', 'user', id, { firstAdministrator: true });
+        });
+        return json(res,201,{ ok: true });
+      }
       if (route === '/api/login' && method === 'POST') {
         const username = str(body.username, 'Usuário', 80).toLowerCase(), password = str(body.password, 'Senha', 200), key = `${req.socket.remoteAddress}:${username}`, now = Date.now();
         for (const [k,v] of loginAttempts) if (v.until < now) loginAttempts.delete(k);
@@ -346,7 +372,7 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
 export function startServerFromEnvironment(env = process.env, { demo = process.argv.includes('--demo') } = {}) {
   const dbPath = env.DB_PATH || path.join(root, 'data', demo ? 'demo.sqlite' : 'agenda.sqlite');
   const basePath = normalizeBasePath(env.BASE_PATH || '');
-  const app = createApplication({ demo, dbPath, basePath, adminPassword: env.ADMIN_PASSWORD, adminUsername: env.ADMIN_USERNAME || 'admin', secureCookies: env.COOKIE_SECURE === '1' });
+  const app = createApplication({ demo, dbPath, basePath, adminPassword: '', secureCookies: env.COOKIE_SECURE === '1' });
   const port = Number(env.PORT || 3000), host = env.HOST || '127.0.0.1';
   app.server.listen(port, host, () => console.log(`Agenda Municipal: http://${host}:${app.server.address().port}${basePath}/\n${demo ? 'Demonstração — utilize apenas dados fictícios.' : 'Ambiente sem contas de demonstração.'}`));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { app.close().then(() => process.exit(0)); });

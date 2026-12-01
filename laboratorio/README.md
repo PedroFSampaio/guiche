@@ -2,7 +2,7 @@
 
 ## Endereço HTTPS de produção
 
-O destino de produção está preparado como **https://chat.saomanuel.sp.gov.br/lab/** em `deployment.config.mjs`. `npm start` (ou `node scripts/start-production.mjs`) aplica automaticamente `BASE_PATH=/lab` e `COOKIE_SECURE=1`. A imagem Docker também utiliza essa configuração. Forneça `ADMIN_PASSWORD` pelo ambiente no primeiro início de um banco novo; não coloque a senha no código. Há um exemplo sem segredos em `.env.production.example`.
+O destino de produção está preparado como **https://chat.saomanuel.sp.gov.br/lab/** em `deployment.config.mjs`. `npm start` (ou `node scripts/start-production.mjs`) aplica automaticamente `BASE_PATH=/lab` e `COOKIE_SECURE=1`. A imagem Docker também utiliza essa configuração. Ao abrir /lab/ sem administrador, cadastre nome, usuário e senha na própria página. Após cadastrar, a tela volta ao login. A inicialização de produção não cria credenciais por variáveis de ambiente. Há um exemplo sem segredos em `.env.production.example`.
 
 O HTTPS e o certificado são atendidos pelo proxy do domínio. O processo Node continua HTTP na rede interna. O proxy deve encaminhar `/lab` e `/lab/*` ao serviço da agenda **preservando o prefixo**; `/lab` redireciona para `/lab/`. Os demais caminhos continuam destinados ao Guichê. Esta configuração local não publica o serviço nem altera o servidor da prefeitura.
 
@@ -105,38 +105,11 @@ Arquivos já exportados, documentos impressos e cópias de backup não são reco
 
 ## Ambiente sem demonstração
 
-Pare o servidor de demonstração com Ctrl+C. No primeiro início de um banco novo, defina uma senha administrativa com pelo menos 8 caracteres. Exemplo no PowerShell, solicitando a senha sem exibi-la:
+Execute node server.mjs para uma instalação local sem demonstração ou node scripts/start-production.mjs para usar o endereço HTTPS configurado. Abra a página: quando não houver administrador não removido, será exibido o cadastro inicial. Informe nome, usuário, senha de pelo menos 12 caracteres e confirmação. Depois de cadastrar, entre pela tela de login normal.
 
-```powershell
-$env:ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Senha inicial da gestão' -AsSecureString)).Password
-node server.mjs
-```
+A tela de cadastro é fechada quando existe um administrador, mesmo que a conta esteja desativada. Instalações anteriores mantêm seus usuários e senhas; nenhuma conta existente é removida ou redefinida por uma atualização. Uma instalação antiga que já possui administrador gerado automaticamente continua exigindo o acesso existente.
 
-O usuário inicial é `admin`. Essa senha só é usada ao criar o primeiro usuário; depois disso, a alteração acontece na própria aplicação. Remova a variável da sessão após encerrar a configuração: `Remove-Item Env:ADMIN_PASSWORD`. Não compartilhe senhas nem as inclua em arquivos versionados.
-
-O banco padrão desse modo é `data/agenda.sqlite`, separado de `data/demo.sqlite`. Uma base marcada como demonstração é recusada no modo sem demonstração. Cadastre as instituições e usuários, confira o catálogo de exames e configure os padrões e a escala antes de agendar. O modo sem demonstração já inclui um catálogo inicial de seis exames, que deve ser conferido pela equipe responsável.
-
-| Variável | Padrão | Finalidade |
-| --- | --- | --- |
-| `PORT` | `3000` | Porta HTTP |
-| `HOST` | `127.0.0.1` | Endereço de escuta |
-| `DB_PATH` | `data/agenda.sqlite` ou `data/demo.sqlite` | Caminho persistente do banco |
-| `ADMIN_PASSWORD` | Sem padrão | Senha administrativa no primeiro início sem demonstração |
-| `COOKIE_SECURE` | `0` | Use `1` quando acessado por HTTPS |
-
-Para hospedar na prefeitura, mantenha o processo sob um gerenciador de serviços, com HTTPS em proxy reverso, volume persistente e acesso ao banco restrito à conta do serviço. Defina `COOKIE_SECURE=1` no ambiente com HTTPS. Sem HTTPS, cookies seguros não serão enviados pelo navegador.
-
-### Docker opcional
-
-O Dockerfile inclui execução sem root e volume `/app/data`. Exemplo de inicialização atrás de um proxy HTTPS no mesmo servidor:
-
-```text
-docker build -t agenda-municipal .
-docker volume create agenda-dados
-docker run -d --name agenda-municipal --restart unless-stopped -p 127.0.0.1:3000:3000 -v agenda-dados:/app/data -e ADMIN_PASSWORD -e COOKIE_SECURE=1 agenda-municipal
-```
-
-Nesse exemplo, `ADMIN_PASSWORD` precisa estar definida no terminal que executa o comando. O Dockerfile é fornecido como opção de empacotamento; a validação desta entrega foi feita diretamente com Node.js, sem executar Docker.
+O banco padrão é data/agenda.sqlite, separado de data/demo.sqlite. Uma base marcada como demonstração é recusada no modo sem demonstração. A inicialização de produção não usa ADMIN_PASSWORD ou LAB_ADMIN_PASSWORD para criar contas; o primeiro administrador é cadastrado na página. Cadastre instituições e usuários, confira os exames e configure os padrões e a escala antes de agendar.
 
 ## Backup e restauração
 

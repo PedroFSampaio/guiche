@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, ClipboardList, HeartPulse, Pill, Tablet } from 'lucide-react';
+import { CheckCircle2, ChevronRight, ClipboardList, HeartPulse, Pill, Tablet } from 'lucide-react';
 import { SERVICES, type Service } from '../lib/queue';
 import { configurePatientVoice } from '../lib/patient-voice';
 
@@ -146,8 +146,6 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
 
     return <main className="kiosk-screen">
         <div className="kiosk-content">
-            <div className="brand"><HeartPulse aria-hidden="true"/> guichê</div>
-            <p className="eyebrow">AUTOATENDIMENTO</p>
             {!online && <p className="error" role="alert">Sem conexão. Aguarde ou procure a recepção.</p>}
             {pending ? <section className="card kiosk-result"><Tablet aria-hidden="true"/><h1>Aguardando liberação</h1><p>A recepção ou a administração precisa autorizar este tablet.</p></section>
             : ticket ? <section className="card kiosk-result" aria-live="polite">
@@ -157,24 +155,21 @@ export function KioskScreen({ online, pending = false }: { online: boolean; pend
                 <button className="primary" onClick={() => setTicket(null)}>Concluir</button>
             </section> : <section className="card kiosk-form">
                 <h1>Retire sua senha</h1>
-                <p>Digite seu nome e toque na opção de atendimento que você precisa.</p>
                 {error && !selection && <p className="error" role="alert">{error}</p>}
                 <form ref={form} onSubmit={selectService} autoComplete="off" onKeyDown={e => {
                     if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement) e.preventDefault();
                 }}>
                     <div className="kiosk-fields">
-                        <label>Nome<input placeholder="Digite seu nome" name="name" required maxLength={160} autoCapitalize="words" autoComplete="off" value={name} onChange={e => setName(e.target.value)} readOnly={busy}/></label>
+                        <label><span className="kiosk-step" aria-hidden="true">1</span>Digite seu nome<input placeholder="Toque aqui para escrever" name="name" required maxLength={160} autoCapitalize="words" autoComplete="off" value={name} onChange={e => setName(e.target.value)} readOnly={busy}/></label>
                     </div>
                     <fieldset disabled={busy || !online}>
-                        <legend>Toque para escolher sua senha</legend>
-                        <div className="kiosk-options">{activities.map(({ id, color, icon: Icon }) => <button key={id} type="submit" value={id} className={`kiosk-option ${id}`} onClick={() => soundSelection(id)}><Icon aria-hidden="true"/><strong>{SERVICES[id]}</strong><span>{color}</span></button>)}</div>
+                        <legend><span className="kiosk-step" aria-hidden="true">2</span>Escolha seu atendimento</legend>
+                        <div className="kiosk-options">{activities.map(({ id, color, icon: Icon }) => <button key={id} type="submit" value={id} className={`kiosk-option ${id}`} onClick={() => soundSelection(id)}><Icon aria-hidden="true"/><strong>{SERVICES[id]}</strong><span>{color}</span><ChevronRight className="kiosk-chevron" aria-hidden="true"/></button>)}</div>
                     </fieldset>
                 </form>
-                <p className="muted kiosk-help">Precisa de atendimento prioritário ou de ajuda? Procure a recepção.</p>
                 <dialog ref={dialog} className="kiosk-confirm" aria-labelledby="kiosk-confirm-title" onCancel={event => { event.preventDefault(); editSelection(); }}>
                     {selection && <>
                         <h2 id="kiosk-confirm-title">Confira seus dados</h2>
-                        <p>Confirme para emitir sua senha e entrar na fila.</p>
                         <dl>
                             <dt>Nome</dt><dd>{selection.name}</dd>
                             <dt>Atendimento escolhido</dt><dd>{SERVICES[selection.service]} · {activities.find(activity => activity.id === selection.service)?.color}</dd>

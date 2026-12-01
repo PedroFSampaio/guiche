@@ -10,21 +10,19 @@ O caminho `/lab` é reservado ao laboratório. Os arquivos e APIs da agenda fica
 
 ## Administrador inicial
 
-- Usuário padrão: `admin`.
-- Perfil: gestão municipal, com administração de instituições, agenda e usuários do laboratório.
-- `LAB_ADMIN_USER` permite definir outro nome no primeiro início.
-- `LAB_ADMIN_PASSWORD` permite fornecer a senha inicial por variável da stack.
-- Quando a senha não é fornecida, são gerados 24 bytes aleatórios, codificados em base64url, e o primeiro acesso é salvo em `/app/.lab-data/initial-admin.json`, com permissão 0600 no Linux. A senha não é impressa no log.
-- Pelo console do contêiner: `cat /app/.lab-data/initial-admin.json`.
-- Pelo terminal com Compose: `docker compose exec guiche cat /app/.lab-data/initial-admin.json`.
+Ao abrir /lab/ sem nenhum administrador não removido, a página apresenta **Cadastre o administrador**, com nome, usuário, senha e confirmação. A senha precisa ter pelo menos 12 caracteres. Após cadastrar, a página volta ao login normal. O cadastro inicial fica indisponível assim que existe um administrador; tentativas simultâneas só podem criar o primeiro.
 
-Troque a senha depois do primeiro login. O arquivo inicial pode ser removido após a troca; ele não é recriado quando o banco já contém usuários. Mudar variáveis ou atualizar a imagem não redefine acessos existentes, inclusive instalações que já utilizam outro nome administrativo.
+A inicialização integrada e o iniciador de produção não geram senha nem criam contas por variáveis da stack. LAB_ADMIN_USER e LAB_ADMIN_PASSWORD de configurações antigas não redefinem contas nem impedem o cadastro pela página. Não é necessário consultar arquivos privados no contêiner para novas instalações.
+
+Uma conta administrativa existente, inclusive desativada, mantém a tela de login. Nenhum usuário ou senha anterior é excluído, substituído ou redefinido por essa atualização. Se uma versão anterior já criou um administrador automaticamente, ela continua sendo uma instalação configurada: use esse acesso existente. O cadastro pela página só aparece quando realmente não há administrador não removido.
+
+O cadastro usa um token emitido pela própria página e verifica a ausência de administrador novamente dentro da transação. O primeiro cadastro deve ser feito pelo responsável ao colocar a instalação no ar.
 
 ## Atualização no Portainer
 
 1. Faça o backup do Guichê com `docker compose exec guiche node scripts/backup-local.mjs`.
 2. Mantenha a stack e o volume `guiche-data` existentes. Não use `down -v` e não substitua o volume por outro vazio.
-3. Atualize o Compose para acrescentar `laboratorio-data:/app/.lab-data` e as variáveis do laboratório. O IP da rede, serviço e porta externa anteriores foram preservados.
+3. Atualize o Compose para acrescentar `laboratorio-data:/app/.lab-data` para preservar o banco da agenda. O IP da rede, serviço e porta externa anteriores foram preservados.
 4. Reconstrua a imagem e recrie o serviço.
 5. Confira o Guichê, a fila, a TV/tablet e o login do laboratório em `/lab/`.
 6. Cadastre UBS, laboratórios, usuários e a escala da agenda. O banco de produção não contém contas nem pacientes fictícios da demonstração.
@@ -39,14 +37,14 @@ O Guichê mantém `/app/.local-data/guiche.sqlite`, no volume `guiche-data`. A a
 docker compose exec guiche node laboratorio/scripts/backup.mjs /app/.lab-data/agenda.sqlite /app/.lab-data/backup-agenda.sqlite
 ```
 
-O destino do backup precisa ser novo; o script recusa sobrescritas. Copie os backups para um destino protegido fora do contêiner. Preserve os dois volumes ao atualizar ou restaurar. O arquivo de credenciais iniciais também é privado e não deve ser publicado.
+O destino do backup precisa ser novo; o script recusa sobrescritas. Copie os backups para um destino protegido fora do contêiner. Preserve os dois volumes ao atualizar ou restaurar. Eventuais arquivos de credenciais de versões anteriores continuam privados e não devem ser publicados.
 
 ## Validação desta alteração
 
 - Build de produção do Next.js aprovado.
 - 55 testes existentes do Guichê aprovados.
-- 37 testes da agenda na raiz e 37 sob `/lab`, todos aprovados.
-- Quatro testes de integração aprovados: administrador inicial, preservação de banco anterior, encaminhamento e inicialização/reinício real dos serviços com dados e sessões preservados.
+- 43 testes da agenda na raiz e 43 sob `/lab`, incluindo cadastro inicial, concorrência, validações e preservação de usuários.
+- Quatro testes de integração aprovados: instalação vazia aguardando cadastro, preservação de administrador anterior, encaminhamento e cadastro pela página com reinício real dos serviços e dados/sessões preservados.
 - O teste do inicializador usa o build de produção real e cabeçalhos do domínio HTTPS, com HTTP interno local; não é um teste do certificado externo.
 - O daemon Docker não estava disponível nesta máquina; a imagem precisa ser construída no ambiente de implantação. Não foram alterados o domínio ou o servidor de produção durante a preparação.
 - O lint do código incorporado e dos arquivos novos passou sem erros, com dois avisos de variáveis/funções não utilizadas na interface já existente da agenda. O lint global também examina os testes antigos do Guichê e arquivos temporários gerados pelos testes; ele aponta erros anteriores de `no-explicit-any` em `tests/queue.test.ts` e de `require` no renderizador temporário, fora das mudanças desta integração.

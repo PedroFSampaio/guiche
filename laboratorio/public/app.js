@@ -25,12 +25,14 @@ const ownOrg=()=>state.catalog?.orgs.find(o=>o.id===state.user.org_id);
 function modal(title,body){$('#modal-content').innerHTML=`<div class="modal-title"><h2>${esc(title)}</h2><button class="secondary" id="modal-close" aria-label="Fechar janela">✕</button></div>${body}`;on('#modal-close','click',()=>$('#modal').close());if(!$('#modal').open)$('#modal').showModal();}
 async function submitButton(form,fn){const button=$('button[type=submit]',form);if(button)button.disabled=true;try{await fn();}finally{if(button)button.disabled=false;}}
 async function loadCatalog(){state.catalog=await api('/catalog');}
-async function boot(){try{const config=await api('/config');state.today=config.today;state.retention=config.retention;state.from=config.today;state.to=addDays(config.today,30);try{const me=await api('/me');Object.assign(state,me);await loadCatalog();shell();await render();}catch{await showLogin(config);}}catch(e){$('#root').textContent=e.message;}}
+async function boot(){try{const config=await api('/config');state.today=config.today;state.retention=config.retention;state.from=config.today;state.to=addDays(config.today,30);if(config.bootstrap){await showLogin(config);return;}try{const me=await api('/me');Object.assign(state,me);await loadCatalog();shell();await render();}catch{await showLogin(config);}}catch(e){$('#root').textContent=e.message;}}
 const municipalBrand = `<span class="municipal-brand"><span class="health-mark" aria-hidden="true"><i></i></span><span>Agenda<br>Municipal</span></span>`;
 
 async function showLogin(config){
   $('.release-footer').hidden=true;
   config=config||await api('/config');
+  if(config.bootstrap)return showAdministratorSetup(config);
+  state.csrf=null;
   $('#root').innerHTML=`
     <main class="entry">
       <section class="entry-hero" aria-labelledby="entry-title">
@@ -39,11 +41,48 @@ async function showLogin(config){
       </section>
       <section class="entry-band">
         <div class="entry-inner"><div class="entry-intro"><h2>Acesso à agenda</h2></div>
-          <div class="entry-form"><form id="login">${field('Usuário','username','text','','required autocomplete="username" maxlength="80"')}${field('Senha','password','password','','required autocomplete="current-password" maxlength="200"')}<button type="submit">Entrar no sistema</button><p id="login-error" class="error-inline" role="alert"></p></form></div>
+          <div class="entry-form"><p id="login-notice" class="notice" role="status" hidden></p><form id="login">${field('Usuário','username','text','','required autocomplete="username" maxlength="80"')}${field('Senha','password','password','','required autocomplete="current-password" maxlength="200"')}<button type="submit">Entrar no sistema</button><p id="login-error" class="error-inline" role="alert"></p></form></div>
         </div>
       </section>
       ${config.demo?'<div class="notice demo-accounts"><strong>Ambiente de demonstração</strong><p>Use apenas dados fictícios.</p><div>Gestão: <code>admin</code><br>UBS: <code>ubs1</code>, <code>ubs2</code>, <code>ubs3</code><br>Laboratórios: <code>lab1</code>, <code>lab2</code>, <code>lab3</code></div><p>Senha de todos: <code>Teste@12345</code></p></div>':''}
     </main>`;on('#login','submit',async e=>{e.preventDefault();await submitButton(e.target,async()=>{try{await api('/login',formObject(e.target));await boot();}catch(err){$('#login-error').textContent=err.message;}});});}
+
+async function showAdministratorSetup(config){
+  state.user=null;
+  state.csrf=config.bootstrapToken;
+  $('#root').innerHTML=`<main class="entry">
+    <section class="entry-hero" aria-labelledby="entry-title"><h1 id="entry-title">${municipalBrand}</h1><p>Laboratórios e unidades básicas de saúde</p></section>
+    <section class="entry-band"><div class="entry-inner">
+      <div class="entry-intro"><h2>Cadastre o administrador</h2><p>Primeiro acesso ao laboratório. Defina o responsável pela gestão do sistema.</p></div>
+      <div class="entry-form"><form id="administrator-setup">
+        ${field('Nome do administrador','name','text','','required maxlength="200" autocomplete="name"')}
+        ${field('Usuário de acesso','username','text','','required minlength="3" maxlength="80" pattern="[a-zA-Z0-9._-]+" autocapitalize="none" spellcheck="false" autocomplete="username"')}
+        ${field('Senha (mínimo 12 caracteres)','password','password','','required minlength="12" maxlength="200" autocomplete="new-password"')}
+        ${field('Confirme a senha','confirmPassword','password','','required minlength="12" maxlength="200" autocomplete="new-password"')}
+        <button type="submit">Cadastrar administrador</button><p id="setup-error" class="error-inline" role="alert"></p>
+      </form></div>
+    </div></section></main>`;
+  on('#administrator-setup','submit',async e=>{
+    e.preventDefault();
+    const values=formObject(e.target);
+    $('#setup-error').textContent='';
+    if(values.password!==values.confirmPassword){$('#setup-error').textContent='As senhas não coincidem.';return;}
+    await submitButton(e.target,async()=>{
+      try{
+        await api('/bootstrap',values);
+        await showLogin(await api('/config'));
+        $('#login input[name=username]').value=values.username;
+        $('#login-notice').textContent='Administrador cadastrado. Entre com seu usuário e senha.';
+        $('#login-notice').hidden=false;
+        $('#login input[name=password]').focus();
+      }catch(err){
+        const latest=await api('/config');
+        if(!latest.bootstrap){await showLogin(latest);$('#login-error').textContent='O administrador já foi cadastrado. Entre com seu usuário e senha.';}
+        else{$('#setup-error').textContent=err.message;state.csrf=latest.bootstrapToken;}
+      }
+    });
+  });
+}
 function shell(){const role=state.user.role;const tabs=[['dashboard','Visão geral'],...(role==='ubs'?[['book','Agendar paciente']]:[]),['appointments',role==='lab'?'Atendimento':'Agendamentos'],['reports','Relações e devolutivas'],...(role==='admin'?[['weeks','Escala semanal'],['transfer','Transferir pacientes'],['settings','Cadastros'],['audit','Histórico']]:[]),...(['admin','lab'].includes(role)?[['capacity','Vagas e padrões']]:[])];$('#root').innerHTML=`<header class="topbar"><div>${municipalBrand}<small>Laboratórios e unidades básicas de saúde</small></div><div><strong>${esc(state.user.name)}</strong><small>${esc(ownOrg()?.name||roleNames[role])}</small><div class="actions"><button class="secondary small" id="password">Alterar senha</button><button class="secondary small" id="logout">Sair</button></div></div></header><nav class="nav" aria-label="Navegação principal">${tabs.map(([id,label])=>`<button data-view="${id}" class="${state.view===id?'active':''}">${label}</button>`).join('')}</nav><main class="container">${state.demo?'<div class="notice">Demonstração com contas de teste. Utilize somente dados fictícios.</div>':''}<div id="page"></div></main>`;$$('[data-view]').forEach(b=>b.addEventListener('click',async()=>{state.view=b.dataset.view;$$('[data-view]').forEach(x=>x.classList.toggle('active',x===b));try{await loadCatalog();await render();}catch(e){toast(e.message,true);}}));on('#logout','click',async()=>{await api('/logout',{});state.user=null;state.view='dashboard';await showLogin();});on('#password','click',passwordModal);}
 async function render() {
   const page = $('#page');

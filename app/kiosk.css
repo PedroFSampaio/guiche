@@ -2,46 +2,73 @@
     margin: 0;
     width: 100%;
     min-height: 100svh;
-    padding: clamp(16px, 4vw, 44px);
+    padding: clamp(12px, 2vw, 24px);
     background: radial-gradient(ellipse at 50% 0%, #dff3ef, transparent 70%), #f2f6f8;
+    color: #173541;
+    font-size: 24px;
+    line-height: 1.45;
 }
-.kiosk-content { width: min(100%, 980px); margin: auto; }
-.kiosk-content .brand { color: #13434b; }
-.kiosk-content > .eyebrow { margin: 12px 0 20px; }
-.kiosk-form, .kiosk-result { padding: clamp(18px, 4vw, 40px); }
-.kiosk-screen h1 { font-size: clamp(30px, 5vw, 52px); line-height: 1.1; }
-.kiosk-screen h1 + p { margin: 10px 0 20px; font-size: 18px; }
-.kiosk-fields { display: grid; grid-template-columns: 1fr; gap: 16px; }
-.kiosk-fields input { min-height: 54px; font-size: 18px; }
+.kiosk-content { width: min(100%, 1120px); margin: auto; }
+.kiosk-form, .kiosk-result { padding: clamp(20px, 2.5vw, 32px); border: 2px solid #cad8de; border-radius: 20px; }
+.kiosk-screen h1 { font-size: clamp(40px, 4.8vw, 60px); line-height: 1.1; letter-spacing: -1px; margin-bottom: 20px; }
+.kiosk-screen p { color: #334f5a; line-height: 1.45; }
+.kiosk-screen h1 + p { margin: 0 0 24px; font-size: 24px; }
+.kiosk-fields { display: grid; grid-template-columns: minmax(0, 1fr); }
+.kiosk-fields label { font-size: clamp(28px, 3.2vw, 36px); line-height: 1.2; margin: 0; }
+.kiosk-step { display: inline-grid; place-items: center; width: 46px; height: 46px; margin-right: 10px; border-radius: 50%; background: #e1f2ed; color: #175c50; font-size: 28px; font-weight: 700; vertical-align: middle; }
+.kiosk-fields input { min-height: 88px; padding: 16px 20px; font-size: clamp(32px, 3.8vw, 44px); border: 2px solid #7e959f; border-radius: 12px; margin-top: 12px; }
+.kiosk-fields input::placeholder { color: #566d78; opacity: 1; }
 .kiosk-screen fieldset { border: 0; min-width: 0; margin: 20px 0 0; padding: 0; }
-.kiosk-screen legend { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
-.kiosk-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.kiosk-option, .kiosk-ticket { --ticket-bg: #f1f4f7; --ticket-ink: #283c49; --ticket-border: #8b9ba8; color: var(--ticket-ink); background: var(--ticket-bg); }
-.kiosk-option.AC, .kiosk-ticket.AC { --ticket-bg: #ffe8ef; --ticket-ink: #652743; --ticket-border: #ba7893; }
-.kiosk-option.RM, .kiosk-ticket.RM { --ticket-bg: #fff1bd; --ticket-ink: #634900; --ticket-border: #a88626; }
-.kiosk-option { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; gap: 7px; min-height: 124px; padding: 14px; border: 1px solid var(--ticket-border); border-radius: 14px; }
-.kiosk-option strong { font-size: 17px; line-height: 1.25; }
-.kiosk-option span { font-size: 14px; }
-.kiosk-option:focus-visible { outline: 3px solid #0e685f; outline-offset: 2px; }
-.kiosk-option:not(:disabled):hover { background: color-mix(in srgb, var(--ticket-bg) 85%, var(--ticket-border)); }
-.kiosk-help { margin-top: 22px; }
-.kiosk-result { display: grid; justify-items: center; gap: 15px; text-align: center; }
-.kiosk-result > svg { color: #147769; width: 50px; height: 50px; }
-.kiosk-ticket { display: block; border-radius: 16px; padding: 12px 28px; font-size: clamp(44px, 12vw, 90px); line-height: 1; font-variant-numeric: tabular-nums; }
-.kiosk-result .primary { min-height: 52px; min-width: 160px; }
-.kiosk-confirm { position: fixed; inset: 0; margin: auto; width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: clamp(20px, 5vw, 32px); border: 1px solid #cfdbe2; border-radius: 18px; background: white; color: #192e3a; box-shadow: 0 24px 70px #102f3e40; }
-.kiosk-confirm::backdrop { background: #102f3e92; }
-.kiosk-confirm h2 { margin-bottom: 8px; font-size: clamp(23px, 4vw, 30px); }
-.kiosk-confirm dl { padding: 16px; margin: 18px 0; border-radius: 12px; background: #f2f6f8; }
-.kiosk-confirm dt { font-size: 14px; color: #45606e; }
-.kiosk-confirm dd { margin: 4px 0 14px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.kiosk-screen legend { font-size: clamp(28px, 3.2vw, 36px); line-height: 1.2; font-weight: 700; margin-bottom: 14px; padding: 0; }
+.kiosk-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.kiosk-option, .kiosk-ticket { --ticket-bg: #f1f4f7; --ticket-ink: #263d49; --ticket-border: #788f9d; color: var(--ticket-ink); background: var(--ticket-bg); }
+.kiosk-option.AC, .kiosk-ticket.AC { --ticket-bg: #ffe8ef; --ticket-ink: #652743; --ticket-border: #a95073; }
+.kiosk-option.RM, .kiosk-ticket.RM { --ticket-bg: #fff1bd; --ticket-ink: #634900; --ticket-border: #98751b; }
+.kiosk-option { display: grid; grid-template-columns: 54px minmax(0, 1fr) 32px; align-items: center; text-align: left; gap: 4px 20px; min-height: 112px; min-width: 0; padding: 16px 22px; border: 2px solid var(--ticket-border); border-radius: 16px; touch-action: manipulation; }
+.kiosk-option > svg:first-child { width: 48px; height: 48px; grid-column: 1; grid-row: 1 / span 2; }
+.kiosk-option strong { grid-column: 2; grid-row: 1; font-size: clamp(32px, 5vw, 48px); line-height: 1.1; overflow-wrap: anywhere; }
+.kiosk-option span { grid-column: 2; grid-row: 2; font-size: 24px; line-height: 1.25; }
+.kiosk-option > .kiosk-chevron { grid-column: 3; grid-row: 1 / span 2; width: 32px; height: 32px; }
+.kiosk-screen button:focus-visible, .kiosk-fields input:focus-visible { outline: 4px solid #0a6255; outline-offset: 4px; }
+.kiosk-option:not(:disabled):hover, .kiosk-option:not(:disabled):active { background: color-mix(in srgb, var(--ticket-bg) 88%, var(--ticket-border)); }
+.kiosk-screen .error { background: #fce7e7; color: #8b1c1c; font-size: 24px; padding: 18px; }
+.kiosk-result { display: grid; justify-items: center; gap: 22px; text-align: center; }
+.kiosk-result > svg { color: #147769; width: 70px; height: 70px; }
+.kiosk-ticket { display: block; max-width: 100%; border-radius: 16px; padding: 20px 32px; font-size: clamp(64px, 13vw, 112px); line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kiosk-result p { font-size: 28px; margin: 0; }
+.kiosk-screen .primary, .kiosk-confirm .primary { min-height: 84px; padding: 18px 24px; font-size: 30px; border-radius: 12px; background: #096454; color: white; }
+.kiosk-result .primary { min-width: 200px; }
+.kiosk-confirm { position: fixed; inset: 0; margin: auto; width: min(860px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: clamp(22px, 4vw, 36px); border: 2px solid #7e959f; border-radius: 20px; background: white; color: #173541; box-shadow: 0 24px 70px #102f3e40; font-size: 24px; }
+.kiosk-confirm::backdrop { background: #102f3eb3; }
+.kiosk-confirm h2 { margin-bottom: 12px; font-size: clamp(36px, 4.8vw, 48px); line-height: 1.2; }
+.kiosk-confirm p { font-size: 24px; }
+.kiosk-confirm dl { padding: 22px; margin: 22px 0; border-radius: 14px; background: #edf4f6; }
+.kiosk-confirm dt { font-size: 22px; color: #334f5a; }
+.kiosk-confirm dd { margin: 6px 0 22px; font-size: clamp(32px, 4.3vw, 40px); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .kiosk-confirm dd:last-child { margin-bottom: 0; }
-.kiosk-confirm-actions { display: flex; gap: 12px; }
-.kiosk-confirm-actions button { flex: 1; min-height: 52px; }
-.kiosk-confirm-actions button:focus-visible { outline: 3px solid #0e685f; outline-offset: 2px; }
+.kiosk-confirm-actions { display: flex; gap: 18px; }
+.kiosk-confirm-actions button { flex: 1; min-width: 0; min-height: 84px; font-size: 28px; padding: 16px; white-space: normal; }
+.kiosk-confirm-actions .secondary { background: white; color: #173541; border: 2px solid #607d89; border-radius: 12px; }
+@media (min-width: 700px) and (min-height: 900px) {
+    .kiosk-form { padding: 32px; }
+    .kiosk-option { min-height: 154px; padding: 24px; }
+    .kiosk-screen fieldset { margin-top: 28px; }
+    .kiosk-options { gap: 18px; }
+}
 @media (max-width: 600px) {
-    .kiosk-fields, .kiosk-options { grid-template-columns: 1fr; gap: 8px; }
-    .kiosk-option { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; min-height: 68px; }
-    .kiosk-option svg { grid-row: span 2; }
-    .kiosk-option span { grid-column: 2; }
+    .kiosk-screen { padding: 12px; }
+    .kiosk-form, .kiosk-result { padding: 20px 16px; }
+    .kiosk-option { grid-template-columns: 36px minmax(0, 1fr); padding: 16px; gap: 6px 12px; }
+    .kiosk-option > svg:first-child { width: 34px; height: 34px; }
+    .kiosk-option > .kiosk-chevron { display: none; }
+    .kiosk-fields input { font-size: 32px; }
+    .kiosk-confirm-actions { flex-direction: column-reverse; }
+}
+@media (min-width: 901px) and (max-height: 760px) {
+    .kiosk-screen { padding: 16px; }
+    .kiosk-form { padding: 20px 24px; }
+    .kiosk-screen h1 { font-size: 46px; margin-bottom: 16px; }
+    .kiosk-fields label, .kiosk-screen legend { font-size: 30px; }
+    .kiosk-option { min-height: 100px; }
+    .kiosk-option strong { font-size: 40px; }
 }

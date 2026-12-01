@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApplication } from '../../laboratorio/server.mjs';
-import { prepareLabAdministrator } from '../../scripts/lab-bootstrap.mjs';
+
 import { createServiceGateway } from '../../scripts/service-gateway.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -38,34 +38,30 @@ function rawRequest(url, { data, headers = {} } = {}) {
   });
 }
 
-test('Administrador inicial usa senha aleatória privada e não troca acessos existentes', async t => {
+test('Instalação nova aguarda cadastro pela página sem gerar credenciais em arquivo', async t => {
   const dataDir = temporary(t), dbPath = path.join(dataDir, 'agenda.sqlite');
-  const first = prepareLabAdministrator({ dbPath, dataDir });
-  assert.equal(first.username, 'admin'); assert.ok(first.password.length >= 32);
-  assert.deepEqual(prepareLabAdministrator({ dbPath, dataDir }), first);
-  if (process.platform !== 'win32') assert.equal(statSync(first.credentialFile).mode & 0o777, 0o600);
-  const app = createApplication({ dbPath, adminUsername: first.username, adminPassword: first.password });
-  assert.equal(app.db.prepare('SELECT username,role FROM users').get().username, 'admin');
+  const app = createApplication({ dbPath, adminPassword: '' });
+  assert.equal(app.db.prepare('SELECT count(*) n FROM users').get().n, 0);
   assert.equal(app.db.prepare('SELECT count(*) n FROM patients').get().n, 0);
-  const hash = app.db.prepare('SELECT password FROM users').get().password;
+  assert.equal(existsSync(path.join(dataDir, 'initial-admin.json')), false);
   await app.close();
-  assert.deepEqual(prepareLabAdministrator({ dbPath, dataDir, password: 'OutraSenhaQueNaoDeveSubstituir' }), { initialized: true });
-  const reopened = createApplication({ dbPath, adminPassword: 'OutraSenhaQueNaoDeveSubstituir' });
-  assert.equal(reopened.db.prepare('SELECT password FROM users').get().password, hash);
+  const reopened = createApplication({ dbPath, adminPassword: '' });
+  assert.equal(reopened.db.prepare('SELECT count(*) n FROM users').get().n, 0);
+  assert.equal(reopened.db.prepare('SELECT count(*) n FROM exams').get().n, 6);
   await reopened.close();
 });
 
-test('Senha definida pelo ambiente dispensa arquivo; bancos de instalações anteriores são preservados', async t => {
+test('Instalação anterior preserva o administrador e não redefine a senha', async t => {
   const dataDir = temporary(t), dbPath = path.join(dataDir, 'agenda.sqlite');
-  const supplied = prepareLabAdministrator({ dbPath, dataDir, username: 'gestor_anterior', password: 'SenhaFicticiaDefinida2026!' });
-  assert.equal(supplied.generated, false);
+  const app = createApplication({ dbPath, adminUsername: 'gestor_anterior', adminPassword: 'SenhaFicticiaDefinida2026!' });
+  const hash = app.db.prepare('SELECT password FROM users').get().password;
+  await app.close();
+  const reopened = createApplication({ dbPath, adminPassword: '' });
+  assert.equal(reopened.db.prepare('SELECT username FROM users').get().username, 'gestor_anterior');
+  assert.equal(reopened.db.prepare('SELECT password FROM users').get().password, hash);
   assert.equal(existsSync(path.join(dataDir, 'initial-admin.json')), false);
-  const app = createApplication({ dbPath, adminUsername: supplied.username, adminPassword: supplied.password }); await app.close();
-  assert.deepEqual(prepareLabAdministrator({ dbPath, dataDir }), { initialized: true });
-  const reopened = createApplication({ dbPath });
-  assert.equal(reopened.db.prepare('SELECT username FROM users').get().username, 'gestor_anterior'); await reopened.close();
+  await reopened.close();
 });
-
 test('Encaminhamento de produção mantém fronteiras de rotas e a falha de um serviço não derruba o outro', async t => {
   let rootCalls = 0;
   const guiche = http.createServer((req, res) => { rootCalls++; res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': ['guiche_session=ficticio; Path=/', 'outro=ficticio; Path=/'] }); res.end(JSON.stringify({ route: req.url, host: req.headers.host, origin: req.headers.origin })); });
@@ -108,8 +104,13 @@ test('Inicializador integrado preserva login, dados e administrador após reinic
   // Registered after directory cleanup, so explicitly stop in finally before cleanup runs.
   try {
     await start();
-    const credentials = JSON.parse(readFileSync(path.join(directory, 'lab/initial-admin.json'), 'utf8'));
-    assert.equal(credentials.username, 'admin'); assert.equal(log.includes(credentials.password), false);
+    const credentials = { username: 'gestor-web', password: 'SenhaFicticiaCadastradaNaPagina123!' };
+    const setup = (await request('/lab/api/config')).json;
+    assert.equal(setup.bootstrap, true);
+    assert.equal(existsSync(path.join(directory, 'lab/initial-admin.json')), false);
+    assert.equal((await request('/lab/api/bootstrap', { ...credentials, name: 'Gestor cadastrado na página', confirmPassword: credentials.password }, '', setup.bootstrapToken)).status, 201);
+    assert.equal((await request('/lab/api/config')).json.bootstrap, false);
+    assert.equal(log.includes(credentials.password), false);
     let g = await request('/api/auth', { action: 'login', username: 'admin', password: env.GUICHE_ADMIN_PASSWORD }); assert.equal(g.status, 200);
     let l = await request('/lab/api/login', credentials); assert.equal(l.status, 200);
     const gc = g.headers.getSetCookie()[0].split(';')[0], lc = l.headers.getSetCookie()[0].split(';')[0];
@@ -127,6 +128,7 @@ test('Inicializador integrado preserva login, dados e administrador após reinic
     env.LAB_ADMIN_PASSWORD = 'OutraSenhaFicticiaQueNaoDeveTrocar';
     env.GUICHE_ADMIN_PASSWORD = 'OutraSenhaGuicheQueNaoDeveTrocar';
     await start();
+    assert.equal((await request('/lab/api/config')).json.bootstrap, false);
     assert.equal((await request('/api/queue', undefined, both)).json.patients.length, 1);
     assert.equal((await request('/lab/api/me', undefined, both)).status, 200);
     assert.equal((await request('/lab/api/login', credentials)).status, 200);
