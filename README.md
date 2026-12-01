@@ -2,6 +2,16 @@
 
 Sistema local da unidade com usuário e senha, filas por atividade e painel da televisão. Requer Node.js 24 ou superior e dependências instaladas.
 
+## Laboratório municipal em /lab
+
+A imagem Docker também inclui a Agenda Municipal em **https://chat.saomanuel.sp.gov.br/lab/**. A porta externa continua sendo 3000: o inicializador encaminha `/lab` e `/lab/*` ao laboratório e mantém os demais caminhos no Guichê. O endereço e as contas do Guichê permanecem os mesmos. Os dois serviços usam bancos, cookies e permissões independentes; a interrupção de um retorna indisponibilidade somente para o respectivo caminho e o inicializador tenta reiniciá-lo.
+
+O usuário inicial do laboratório é **admin**, com perfil de gestão municipal. Na primeira criação do banco, a senha pode ser definida na variável **LAB_ADMIN_PASSWORD** da stack. Se ela ficar vazia, uma senha aleatória é gerada e gravada apenas no volume privado do laboratório, em `/app/.lab-data/initial-admin.json`, sem aparecer nos logs nem no repositório. Para consultar esse primeiro acesso pelo console do contêiner, use `cat /app/.lab-data/initial-admin.json`; com Compose, use `docker compose exec guiche cat /app/.lab-data/initial-admin.json`. Depois de entrar, altere a senha na aplicação. Em bancos existentes, nenhum usuário ou senha é redefinido durante uma atualização.
+
+Atualize **a mesma stack** no Portainer com o Compose deste repositório. Preserve o volume `guiche-data` em `/app/.local-data` e acrescente o volume `laboratorio-data` em `/app/.lab-data`. O proxy HTTPS já destinado à porta 3000 pode continuar apontando para ela, desde que encaminhe também `/lab/*` e preserve o cabeçalho `Host`. O certificado continua no proxy da prefeitura. A imagem precisa ser reconstruída para usar o novo inicializador.
+
+Código e instruções da agenda em [laboratorio](laboratorio/README.md). Validação e procedimentos de atualização em [docs/LABORATORIO.md](docs/LABORATORIO.md).
+
 
 ## Acessos
 

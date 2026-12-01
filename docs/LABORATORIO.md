@@ -1,0 +1,56 @@
+# Integração do laboratório
+
+O Guichê continua em `https://chat.saomanuel.sp.gov.br/`. O laboratório está preparado para `https://chat.saomanuel.sp.gov.br/lab/`, com redirecionamento de `/lab` para `/lab/`.
+
+## Execução
+
+O Dockerfile inicia `scripts/start-unified.mjs`, que mantém três processos: o encaminhamento na porta 3000, o Next.js do Guichê em 127.0.0.1:3001 e a agenda em 127.0.0.1:3002. Somente a porta 3000 fica exposta. Cada serviço tem reinício independente; uma falha do laboratório não encerra o Guichê. O HTTPS termina no proxy externo e os cookies de produção usam Secure.
+
+O caminho `/lab` é reservado ao laboratório. Os arquivos e APIs da agenda ficam sob esse prefixo, sem ocupar `/api/auth`, `/api/queue`, `/api/chat` ou `/_next` do Guichê. O cookie da agenda é `agenda_session`, com Path=/lab/; o cookie do Guichê continua `guiche_session`, com Path=/.
+
+## Administrador inicial
+
+- Usuário padrão: `admin`.
+- Perfil: gestão municipal, com administração de instituições, agenda e usuários do laboratório.
+- `LAB_ADMIN_USER` permite definir outro nome no primeiro início.
+- `LAB_ADMIN_PASSWORD` permite fornecer a senha inicial por variável da stack.
+- Quando a senha não é fornecida, são gerados 24 bytes aleatórios, codificados em base64url, e o primeiro acesso é salvo em `/app/.lab-data/initial-admin.json`, com permissão 0600 no Linux. A senha não é impressa no log.
+- Pelo console do contêiner: `cat /app/.lab-data/initial-admin.json`.
+- Pelo terminal com Compose: `docker compose exec guiche cat /app/.lab-data/initial-admin.json`.
+
+Troque a senha depois do primeiro login. O arquivo inicial pode ser removido após a troca; ele não é recriado quando o banco já contém usuários. Mudar variáveis ou atualizar a imagem não redefine acessos existentes, inclusive instalações que já utilizam outro nome administrativo.
+
+## Atualização no Portainer
+
+1. Faça o backup do Guichê com `docker compose exec guiche node scripts/backup-local.mjs`.
+2. Mantenha a stack e o volume `guiche-data` existentes. Não use `down -v` e não substitua o volume por outro vazio.
+3. Atualize o Compose para acrescentar `laboratorio-data:/app/.lab-data` e as variáveis do laboratório. O IP da rede, serviço e porta externa anteriores foram preservados.
+4. Reconstrua a imagem e recrie o serviço.
+5. Confira o Guichê, a fila, a TV/tablet e o login do laboratório em `/lab/`.
+6. Cadastre UBS, laboratórios, usuários e a escala da agenda. O banco de produção não contém contas nem pacientes fictícios da demonstração.
+
+O proxy que já aponta o domínio para o contêiner na porta 3000 precisa repassar esses caminhos e o Host original. Se houver uma regra externa que aceite somente caminhos específicos, ela precisará permitir `/lab` e `/lab/*`. Não é necessário expor as portas internas 3001 e 3002.
+
+## Dados e backup
+
+O Guichê mantém `/app/.local-data/guiche.sqlite`, no volume `guiche-data`. A agenda usa `/app/.lab-data/agenda.sqlite`, no volume `laboratorio-data`. Para backup da agenda em execução:
+
+```sh
+docker compose exec guiche node laboratorio/scripts/backup.mjs /app/.lab-data/agenda.sqlite /app/.lab-data/backup-agenda.sqlite
+```
+
+O destino do backup precisa ser novo; o script recusa sobrescritas. Copie os backups para um destino protegido fora do contêiner. Preserve os dois volumes ao atualizar ou restaurar. O arquivo de credenciais iniciais também é privado e não deve ser publicado.
+
+## Validação desta alteração
+
+- Build de produção do Next.js aprovado.
+- 55 testes existentes do Guichê aprovados.
+- 37 testes da agenda na raiz e 37 sob `/lab`, todos aprovados.
+- Quatro testes de integração aprovados: administrador inicial, preservação de banco anterior, encaminhamento e inicialização/reinício real dos serviços com dados e sessões preservados.
+- O teste do inicializador usa o build de produção real e cabeçalhos do domínio HTTPS, com HTTP interno local; não é um teste do certificado externo.
+- O daemon Docker não estava disponível nesta máquina; a imagem precisa ser construída no ambiente de implantação. Não foram alterados o domínio ou o servidor de produção durante a preparação.
+- O lint do código incorporado e dos arquivos novos passou sem erros, com dois avisos de variáveis/funções não utilizadas na interface já existente da agenda. O lint global também examina os testes antigos do Guichê e arquivos temporários gerados pelos testes; ele aponta erros anteriores de `no-explicit-any` em `tests/queue.test.ts` e de `require` no renderizador temporário, fora das mudanças desta integração.
+
+Comandos: `npm run build`, `npm test`, `npm run test:laboratorio` e `npm run test:integracao`. O último exige o build pronto. Para executar os dois serviços após compilar: `npm run start:integrado`.
+
+O código da agenda foi incorporado ao repositório público com autorização explícita do proprietário. Foram incluídos somente código, testes, documentação e exemplos sem segredos; bancos, credenciais e arquivos de ambiente locais ficaram de fora.

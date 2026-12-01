@@ -1,0 +1,12 @@
+.git
+.codex
+.agents
+data
+backups
+node_modules
+.env
+.env.*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log

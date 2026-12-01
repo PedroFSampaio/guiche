@@ -4,6 +4,8 @@
 /node_modules
 /.local-tools/
 /.local-data/
+/.lab-data/
+**/initial-admin.json
 /.pnp
 .pnp.*
 .yarn/*

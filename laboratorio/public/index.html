@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda Municipal · Laboratórios e UBS</title>
+  <meta name="agenda-base-path" content="{{AGENDA_BASE_PATH}}">
+  <link rel="stylesheet" href="{{AGENDA_BASE_PATH}}/style.css"><script src="{{AGENDA_BASE_PATH}}/app.js" defer></script>
+</head>
+<body>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="root"><p class="loading">Carregando a agenda municipal…</p></div>
+  <footer class="release-footer" hidden>
+    <details>
+      <summary>Versão e notas</summary>
+      <section aria-label="Notas de atualização">
+        <h2>Versão 0.1.0</h2>
+        <ul>
+          <li>A UBS pode agendar exames, cancelar reservas e imprimir comprovantes.</li>
+          <li>O laboratório registra a chegada do paciente e a coleta separadamente.</li>
+          <li>A gestão pode transferir agendamentos entre laboratórios.</li>
+          <li>As relações diárias ficam disponíveis por seis meses, conforme o perfil de acesso.</li>
+          <li>A navegação ganhou transições entre telas e destaque azul nas opções.</li>
+        </ul>
+      </section>
+    </details>
+  </footer>
+  <dialog id="modal"><div id="modal-content"></div></dialog>
+  <div id="print-area"></div>
+</body>
+</html>

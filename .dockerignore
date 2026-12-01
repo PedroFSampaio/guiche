@@ -3,6 +3,11 @@ node_modules
 .next-local
 .next-review
 .local-data
+.lab-data
+**/data
+**/backups
+**/*.sqlite*
+**/initial-admin.json
 .git
 outputs
 work

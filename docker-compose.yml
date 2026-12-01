@@ -10,8 +10,12 @@ services:
       GUICHE_DATA_DIR: /app/.local-data
       GUICHE_ADMIN_USER: ${GUICHE_ADMIN_USER:-admin}
       GUICHE_ADMIN_PASSWORD: ${GUICHE_ADMIN_PASSWORD:-guiche1234}
+      LAB_DATA_DIR: /app/.lab-data
+      LAB_ADMIN_USER: ${LAB_ADMIN_USER:-admin}
+      LAB_ADMIN_PASSWORD: ${LAB_ADMIN_PASSWORD:-}
     volumes:
       - guiche-data:/app/.local-data
+      - laboratorio-data:/app/.lab-data
     expose:
       - "3000"
     networks:
@@ -20,6 +24,7 @@ services:
 
 volumes:
   guiche-data:
+  laboratorio-data:
 
 networks:
   lan:

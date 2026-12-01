@@ -1,0 +1,17 @@
+{
+  "name": "agenda-municipal-laboratorios",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agenda compartilhada entre UBS e laboratórios",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "start": "node scripts/start-production.mjs",
+    "start:local": "node server.mjs",
+    "demo": "node server.mjs --demo",
+    "demo:integracao": "node scripts/start-integration-demo.mjs",
+    "test:integracao": "node scripts/check-integration.mjs",
+    "test": "node --test --test-concurrency=1",
+    "check": "node --check server.mjs && node --check public/app.js"
+  }
+}
