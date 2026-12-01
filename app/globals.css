@@ -74,3 +74,7 @@
 @media(max-width:500px){.update-footer{padding-right:100px;text-align:left}.update-footer button{justify-content:flex-start;font-size:11px;gap:5px}.update-heading{padding:18px}.update-history{padding:0 18px 10px}}
 
 .shell main{display:flex;flex-direction:column}.shell .update-footer{margin-top:auto;padding-top:24px;background:transparent}
+
+.login-lab-link{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:10;display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:44px;padding:10px 16px;border:1px solid #cfdbe2;border-radius:8px;background:#fff;color:#176c5f;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 3px 12px #102f3e12}
+.login-lab-link:hover{background:#edf7f3;border-color:#137b6c}
+.login-lab-link:focus-visible{outline:3px solid #137b6c;outline-offset:3px}
