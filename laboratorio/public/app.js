@@ -41,7 +41,7 @@ async function showLogin(config){
       </section>
       <section class="entry-band">
         <div class="entry-inner"><div class="entry-intro"><h2>Acesso à agenda</h2></div>
-          <div class="entry-form"><p id="login-notice" class="notice" role="status" hidden></p><form id="login">${field('Usuário','username','text','','required autocomplete="username" maxlength="80"')}${field('Senha','password','password','','required autocomplete="current-password" maxlength="200"')}<button type="submit">Entrar no sistema</button><p id="login-error" class="error-inline" role="alert"></p></form><p><a class="admin-recovery-link" href="/?panel=settings">Recuperar administrador pelo Guichê</a></p></div>
+          <div class="entry-form"><p id="login-notice" class="notice" role="status" hidden></p><form id="login">${field('Usuário','username','text','','required autocomplete="username" maxlength="80"')}${field('Senha','password','password','','required autocomplete="current-password" maxlength="200"')}<button type="submit">Entrar no sistema</button><p id="login-error" class="error-inline" role="alert"></p></form></div>
         </div>
       </section>
       ${config.demo?'<div class="notice demo-accounts"><strong>Ambiente de demonstração</strong><p>Use apenas dados fictícios.</p><div>Gestão: <code>admin</code><br>UBS: <code>ubs1</code>, <code>ubs2</code>, <code>ubs3</code><br>Laboratórios: <code>lab1</code>, <code>lab2</code>, <code>lab3</code></div><p>Senha de todos: <code>Teste@12345</code></p></div>':''}

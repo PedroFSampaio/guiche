@@ -78,4 +78,3 @@
 .login-lab-link{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:10;display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:44px;padding:10px 16px;border:1px solid #cfdbe2;border-radius:8px;background:#fff;color:#176c5f;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 3px 12px #102f3e12}
 .login-lab-link:hover{background:#edf7f3;border-color:#137b6c}
 .login-lab-link:focus-visible{outline:3px solid #137b6c;outline-offset:3px}
-.lab-admin-recovery{margin-bottom:24px}.lab-admin-recovery h2{margin-bottom:8px}.lab-admin-recovery form{max-width:620px}.lab-admin-recovery fieldset{border:0;margin:0;padding:0;min-width:0}.lab-admin-recovery .notice p{color:inherit}

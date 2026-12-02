@@ -105,7 +105,6 @@ Arquivos já exportados, documentos impressos e cópias de backup não são reco
 
 ## Ambiente sem demonstração
 
-Para recuperar um acesso administrativo existente, use **Recuperar administrador pelo Guichê** no login e entre com um administrador do Guichê. Em **Equipe e acessos → Administração do laboratório**, selecione a conta, confirme sua senha do Guichê e defina a nova senha do laboratório. O sistema reativa essa conta e encerra suas sessões antigas, com auditoria, preservando pacientes e agendamentos. Esse fluxo requer a inicialização integrada e não depende de credenciais em arquivos do contêiner.
 
 Execute node server.mjs para uma instalação local sem demonstração ou node scripts/start-production.mjs para usar o endereço HTTPS configurado. Abra a página: quando não houver administrador não removido, será exibido o cadastro inicial. Informe nome, usuário, senha de pelo menos 12 caracteres e confirmação. Depois de cadastrar, entre pela tela de login normal.
 

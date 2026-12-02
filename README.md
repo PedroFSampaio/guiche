@@ -8,7 +8,6 @@ A imagem Docker também inclui a Agenda Municipal em **https://chat.saomanuel.sp
 
 No primeiro acesso ao laboratório, se ainda não existir administrador não removido, a página abre o cadastro do ADMIN com nome, usuário, senha e confirmação. Depois de cadastrar, volta ao login e fecha o cadastro inicial. A senha deve ter pelo menos 12 caracteres. Não é preciso configurar senha no Docker nem consultar arquivos no contêiner. Em instalações já configuradas, nenhum administrador, senha ou histórico é alterado; inclusive administradores desativados mantêm o login normal.
 
-Se perdeu a senha do laboratório, use **Recuperar administrador pelo Guichê** no login de /lab/ ou entre como administrador do Guichê em **Equipe e acessos → Administração do laboratório**. Confirme sua senha do Guichê, escolha o administrador do laboratório e defina a nova senha. A operação é registrada, encerra sessões antigas da conta escolhida e preserva os dados existentes. Disponível na instalação integrada.
 
 Atualize **a mesma stack** no Portainer com o Compose deste repositório. Preserve o volume `guiche-data` em `/app/.local-data` e acrescente o volume `laboratorio-data` em `/app/.lab-data`. O proxy HTTPS já destinado à porta 3000 pode continuar apontando para ela, desde que encaminhe também `/lab/*` e preserve o cabeçalho `Host`. O certificado continua no proxy da prefeitura. A imagem precisa ser reconstruída para usar o novo inicializador.
 
