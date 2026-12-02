@@ -43,7 +43,7 @@ export function validCpf(cpf) {
   return true;
 }
 
-export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sqlite'), demo = false, adminPassword = process.env.ADMIN_PASSWORD, adminUsername = 'admin', secureCookies = process.env.COOKIE_SECURE === '1', currentDate = today, basePath = '' } = {}) {
+export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sqlite'), demo = false, adminPassword = process.env.ADMIN_PASSWORD, adminUsername = 'admin', secureCookies = process.env.COOKIE_SECURE === '1', currentDate = today, basePath = '', recoverySecret = process.env.GUICHE_LAB_RECOVERY_SECRET || '' } = {}) {
   const mountPath = normalizeBasePath(basePath);
   const cookiePath = `${mountPath}/`;
   const sessionCookie = (token, maxAge) => `agenda_session=${token}; HttpOnly; SameSite=Strict; Path=${cookiePath}; Max-Age=${maxAge}${secureCookies ? '; Secure' : ''}`;
@@ -179,12 +179,38 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
         res.writeHead(200, { 'Content-Type': type }); res.end(content); return;
       }
       if (lastRetentionDate !== businessDate()) applyRetention();
+      if (route === '/api/internal/admin-recovery') {
+        const supplied = req.headers['x-guiche-lab-recovery'];
+        if (typeof recoverySecret !== 'string' || recoverySecret.length < 64 || typeof supplied !== 'string'
+            || Buffer.byteLength(supplied) !== Buffer.byteLength(recoverySecret)
+            || !timingSafeEqual(Buffer.from(supplied), Buffer.from(recoverySecret))) fail('Página não encontrada.', 404);
+        if (method === 'GET') return json(res,200,{ administrators: all("SELECT id,name,username,active FROM users WHERE role='admin' AND deleted=0 ORDER BY name").map(user => ({ ...user, active: !!user.active })) });
+        if (method !== 'POST') fail('Método não permitido.',405);
+      }
       let body = {};
       if (!['GET','HEAD'].includes(method)) {
         if (!req.headers['content-type']?.startsWith('application/json')) fail('Envie JSON.', 415);
         let raw = ''; for await (const chunk of req) { raw += chunk; if (Buffer.byteLength(raw) > 65536) fail('Requisição muito grande.', 413); }
         try { body = JSON.parse(raw || '{}'); } catch { fail('JSON inválido.'); }
         if (!body || Array.isArray(body) || typeof body !== 'object') fail('Corpo inválido.');
+      }
+      if (route === '/api/internal/admin-recovery' && method === 'POST') {
+        const id = integer(body.id, 'Administrador');
+        const password = str(body.password, 'Nova senha', 200);
+        if (password.length < 12 || password !== body.password) fail('Use uma senha de 12 a 200 caracteres, sem espaços nas extremidades.');
+        const actor = body.guicheActor;
+        if (!actor || typeof actor !== 'object') fail('Responsável inválido.');
+        const authorizedBy = { system: 'guiche', memberId: str(actor.memberId, 'Responsável', 160), name: str(actor.name, 'Nome do responsável', 100), username: str(actor.username, 'Usuário do responsável', 100) };
+        const value = passwordHash(password);
+        const username = tx(() => {
+          const target = get("SELECT id,username FROM users WHERE id=? AND role='admin' AND deleted=0", id);
+          if (!target) fail('Administrador não encontrado.',404);
+          run('UPDATE users SET password=?,active=1 WHERE id=?',value,id);
+          run('DELETE FROM sessions WHERE user_id=?',id);
+          audit({ id },'admin_recovered','user',id,{ authorizedBy });
+          return target.username;
+        });
+        return json(res,200,{ ok:true, username });
       }
       if (route === '/api/config' && method === 'GET') {
         const bootstrap = needsAdministrator();

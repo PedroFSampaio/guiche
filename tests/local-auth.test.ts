@@ -7,6 +7,19 @@ process.env.GUICHE_DATA_DIR = mkdtempSync(path.join(tmpdir(), 'guiche-auth-test-
 const auth = await import('../lib/local-auth.ts');
 const { sqlite } = await import('../lib/local-env.ts');
 const cookie = (token: string) => auth.COOKIE + '=' + token;
+
+test('confirmação administrativa rejeita perfil comum e senha errada sem criar sessões extras', () => {
+  const token = auth.bootstrap({username:'reauth-admin',password:'ReauthPassword123'});
+  const admin = auth.sessionMember(cookie(token))!;
+  const count = sqlite.prepare('SELECT count(*) n FROM sessions').get()!.n;
+  assert.throws(()=>auth.verifyAdministratorPassword({...admin,role:'reception'},'ReauthPassword123'),/restrito/);
+  assert.throws(()=>auth.verifyAdministratorPassword(admin,'errada'),/incorretos/);
+  assert.doesNotThrow(()=>auth.verifyAdministratorPassword(admin,'ReauthPassword123'));
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM sessions').get()!.n,count);
+  for(let i=0;i<5;i++) assert.throws(()=>auth.verifyAdministratorPassword(admin,'errada'));
+  assert.throws(()=>auth.verifyAdministratorPassword(admin,'ReauthPassword123'),/Muitas tentativas/);
+  sqlite.exec('DELETE FROM sessions; DELETE FROM credentials; DELETE FROM login_attempts; DELETE FROM unit_state;');
+});
 test('primeiro administrador, login e preservação dos cadastros existentes', () => {
   sqlite.prepare('INSERT INTO unit_state (id,data) VALUES (?,?)').run('unit',JSON.stringify({members:[{email:'old-admin',name:'Admin',role:'admin',location:''},{email:'old-person',name:'Pedro',role:'reception',location:''}],counters:{today:2}}));
   assert.equal(auth.needsBootstrap(), true);

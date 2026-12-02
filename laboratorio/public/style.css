@@ -128,6 +128,8 @@
   .nav button:focus-visible { outline-color:#fff; }
 }
 [hidden] { display:none !important; }
+.entry-form .admin-recovery-link { display:inline-block; color:#e4fff2; padding:.5rem 0; text-underline-offset:.2em; }
+.entry-form .admin-recovery-link:focus-visible { outline:3px solid #e4fff2; outline-offset:4px; }
 .institutions-disclosure { margin-top:1rem; }
 .institutions-disclosure summary { color:var(--primary); padding:.5rem 0; }
 .institutions-list { max-height:13.75rem; overflow-y:auto; overscroll-behavior:contain; }

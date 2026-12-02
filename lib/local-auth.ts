@@ -72,7 +72,7 @@ function createSession(member: string) {
     sqlite.prepare('INSERT INTO sessions (token,member,expires) VALUES (?,?,?)').run(digest(token), member, Date.now() + MAX_AGE * 1000);
     return token;
 }
-export function login(usernameValue: unknown, passwordValue: unknown) {
+function authenticate(usernameValue: unknown, passwordValue: unknown) {
     const username = String(usernameValue ?? '').trim().toLowerCase().slice(0, 100);
     const attempt = sqlite.prepare('SELECT * FROM login_attempts WHERE username=?').get(username);
     if (attempt && Number(attempt.until) > Date.now() && Number(attempt.attempts) >= 5)
@@ -86,7 +86,17 @@ export function login(usernameValue: unknown, passwordValue: unknown) {
         throw Error('Usuário ou senha incorretos.');
     }
     sqlite.prepare('DELETE FROM login_attempts WHERE username=?').run(username);
-    return createSession(String(row.member));
+    return row;
+}
+export function login(usernameValue: unknown, passwordValue: unknown) {
+    return createSession(String(authenticate(usernameValue, passwordValue).member));
+}
+export function verifyAdministratorPassword(actor: Member, password: unknown) {
+    if (actor.role !== 'admin')
+        throw Error('Acesso restrito à administração do Guichê.');
+    const credential = sqlite.prepare('SELECT username FROM credentials WHERE member=?').get(actor.email);
+    if (!credential || authenticate(credential.username, password).member !== actor.email)
+        throw Error('Confirme a senha da sua conta administrativa do Guichê.');
 }
 export function bootstrap(body: {
     username: unknown;

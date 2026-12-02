@@ -8,6 +8,7 @@ import { InternalChat } from '../components/internal-chat';
 import { isReserveAdmin } from '../lib/reserve-admin';
 import { TelevisionScreen } from '../components/television-screen';
 import { KioskScreen } from '../components/kiosk-screen';
+import { LabAdminRecovery } from '../components/lab-admin-recovery';
 import { Login, Team, signOut, DeviceControls } from '../components/local-access';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Users, Monitor, History, HeartPulse, ClipboardList, Settings, type LucideIcon } from 'lucide-react';
@@ -71,7 +72,8 @@ export default function Home() {
         if (!j.me)
             initialized.current = false;
         if (j.me && (!initialized.current || previousRole.current !== j.me.role)) {
-            setView((j.me.role === 'tv' || (j.me.role === 'admin' && new URLSearchParams(window.location.search).get('panel') === 'tv')) ? 'tv' : j.me.role in SERVICES ? 'operator' : 'reception');
+            const panel = new URLSearchParams(window.location.search).get('panel');
+            setView(j.me.role === 'admin' && (panel === 'tv' || panel === 'settings') ? panel : j.me.role === 'tv' ? 'tv' : j.me.role in SERVICES ? 'operator' : 'reception');
             if (j.me.role in SERVICES)
                 setService(j.me.role as Service);
             initialized.current = true;
@@ -175,7 +177,7 @@ export default function Home() {
  {view === 'operator' && <><section className="card"><div className="toolbar">{admin && <><select aria-label="Atividade do atendimento" value={service} onChange={e => setService(e.target.value as Service)}>{Object.entries(SERVICES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select><input aria-label="Local de atendimento" value={location} onChange={e => setLocation(e.target.value)} style={{ width: 220, margin: 0 }}/></>}{!admin && <h2>{SERVICES[me.role as Service]} · {me.location}</h2>}</div>{pending.length > 0 && <div className="notice"><strong>Há {pending.length} atendimento(s) sem conclusão.</strong><p>Após chamar outros três pacientes distintos, cada pendência será encerrada automaticamente. Rechamadas não contam.</p><label className="check"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)}/> Estou ciente e quero chamar o próximo.</label></div>}<button className="primary" disabled={busy || !online || !waiting.some(p => p.service === service) || (pending.length > 0 && !ack)} onClick={async () => { if (await act({ action: 'call', service, location, acknowledge: ack }))
         setAck(false); }}>Chamar próximo paciente · {waiting.filter(p => p.service === service).length} aguardando</button></section><div className="columns" style={{ marginTop: 24 }}><section className="card"><h2>Meus atendimentos pendentes</h2>{pending.length ? pending.map(p => row(p)) : <div className="empty"><ClipboardList /><p>Nenhum atendimento pendente.</p></div>}</section><section className="card"><h2>Fila de espera</h2>{waiting.filter(p => p.service === service).map(p => row(p))}{!waiting.some(p => p.service === service) && <p>Nenhum paciente aguardando.</p>}<h2 style={{ marginTop: 24 }}>Ausentes</h2>{patients.filter(p => p.status === 'absent' && p.service === service).map(p => row(p))}</section></div></>}
  {view === 'history' && <><div className="toolbar"><button className="secondary" disabled={busy || !online} onClick={() => void exportHistory()}>Exportar Excel do dia</button><input type="date" aria-label="Dia do histórico" value={day || data.day || ''} onChange={e => setDay(e.target.value)} style={{ width: 180, margin: 0 }}/>{(data.dates ?? []).map(d => <button key={d} className={'datebutton ' + ((day || data.day) === d ? 'selected' : '')} onClick={() => setDay(d)}>{date(d)}</button>)}</div><section className="card"><h2>{date(day || data.day || '')} · {patients.filter(p => p.day === (day || data.day)).length} registros</h2><p className="muted">Ordem de chegada. Pacientes transferidos aparecem somente na atividade final.</p>{patients.filter(p => p.day === (day || data.day)).sort((a, b) => a.created - b.created).map(p => row(p, true))}{!patients.length && <p>Ainda não há registros nesta data.</p>}</section></>}
- {view === 'settings' && admin && <><DeviceControls /><Team members={data.members ?? []} refresh={refresh} currentMemberId={me.email}/></>}
+ {view === 'settings' && admin && <><DeviceControls /><LabAdminRecovery /><Team members={data.members ?? []} refresh={refresh} currentMemberId={me.email}/></>}
  <UpdateNotes version={packageInfo.version}/></main>{!isReserveAdmin(me) && <InternalChat key={me.email} memberId={me.email}/>}</div>;
 }
 function TV({ data, online }: {

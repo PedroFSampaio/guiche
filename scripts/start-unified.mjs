@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { createServiceGateway } from './service-gateway.mjs';
 import { PUBLIC_LAB_URL } from '../laboratorio/deployment.config.mjs';
 
@@ -12,6 +13,8 @@ for (const value of [port, guichePort, labPort]) if (!Number.isInteger(value) ||
 if (new Set([port, guichePort, labPort]).size !== 3) throw Error('As três portas devem ser diferentes.');
 const labDataDir = path.resolve(process.env.LAB_DATA_DIR || path.join(root, '.lab-data'));
 const labDb = path.join(labDataDir, 'agenda.sqlite');
+// Private channel between the two loopback services; never sent to the browser.
+const recoverySecret = randomBytes(32).toString('hex');
 const gateway = createServiceGateway({ guichePort, labPort });
 const children = new Set(), retries = new Set();
 let stopping = false;
@@ -35,14 +38,14 @@ function schedule(name, definition) {
 }
 schedule('Guichê', () => ({
   args: [path.join(root, 'node_modules/next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(guichePort)],
-  env: { ...process.env, GUICHE_LOCAL: '1', GUICHE_BUILD: '0', GUICHE_DIST_DIR: process.env.GUICHE_DIST_DIR || '.next-local', NEXT_TELEMETRY_DISABLED: '1' }
+  env: { ...process.env, GUICHE_LOCAL: '1', GUICHE_BUILD: '0', GUICHE_DIST_DIR: process.env.GUICHE_DIST_DIR || '.next-local', NEXT_TELEMETRY_DISABLED: '1', GUICHE_LAB_RECOVERY_SECRET: recoverySecret, GUICHE_LAB_INTERNAL_PORT: String(labPort) }
 }));
 schedule('Laboratório', () => {
   return {
     args: [path.join(root, 'laboratorio/scripts/start-production.mjs')],
     env: { ...process.env, HOST: '127.0.0.1', PORT: String(labPort), DB_PATH: labDb,
       PUBLIC_URL: PUBLIC_LAB_URL, BASE_PATH: '/lab', COOKIE_SECURE: '1',
-      ADMIN_PASSWORD: '' }
+      ADMIN_PASSWORD: '', GUICHE_LAB_RECOVERY_SECRET: recoverySecret }
   };
 });
 gateway.listen(port, process.env.HOST || '0.0.0.0', () => console.log(`Guichê e laboratório na porta ${port}; laboratório: ${PUBLIC_LAB_URL}`));

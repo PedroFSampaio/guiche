@@ -14,9 +14,17 @@ Ao abrir /lab/ sem nenhum administrador não removido, a página apresenta **Cad
 
 A inicialização integrada e o iniciador de produção não geram senha nem criam contas por variáveis da stack. LAB_ADMIN_USER e LAB_ADMIN_PASSWORD de configurações antigas não redefinem contas nem impedem o cadastro pela página. Não é necessário consultar arquivos privados no contêiner para novas instalações.
 
-Uma conta administrativa existente, inclusive desativada, mantém a tela de login. Nenhum usuário ou senha anterior é excluído, substituído ou redefinido por essa atualização. Se uma versão anterior já criou um administrador automaticamente, ela continua sendo uma instalação configurada: use esse acesso existente. O cadastro pela página só aparece quando realmente não há administrador não removido.
+Uma conta administrativa existente, inclusive desativada, mantém a tela de login. Nenhum usuário ou senha anterior é excluído, substituído ou redefinido automaticamente por essa atualização. O cadastro pela página só aparece quando realmente não há administrador não removido.
 
 O cadastro usa um token emitido pela própria página e verifica a ausência de administrador novamente dentro da transação. O primeiro cadastro deve ser feito pelo responsável ao colocar a instalação no ar.
+
+## Recuperação pelo administrador do Guichê
+
+No login do laboratório, o link **Recuperar administrador pelo Guichê** abre o Guichê em **Equipe e acessos**. Entre com um administrador do Guichê e, em **Administração do laboratório**, clique em **Recuperar acesso do laboratório**. Escolha a conta, confirme sua senha atual do Guichê e defina uma nova senha de pelo menos 12 caracteres para o laboratório. Depois, entre em /lab/ com o usuário informado e a nova senha.
+
+A recuperação reativa somente a conta administrativa selecionada, encerra suas sessões antigas e registra no histórico do laboratório o administrador do Guichê que autorizou a operação. Outros usuários, pacientes, agendamentos e exportações são preservados. A confirmação da senha respeita o bloqueio de tentativas do Guichê. Recepção, atendentes, TV, tablet e usuários sem sessão não podem recuperar contas.
+
+O recurso funciona na inicialização integrada usada pelo Docker. Uma chave temporária interna é gerada automaticamente para os serviços de loopback; não requer variáveis adicionais na stack. A rota interna não é publicada pelo encaminhador e não aceita solicitações sem essa chave. Não há senha mestra, cadastro público extra nem necessidade de consultar credenciais em arquivos.
 
 ## Atualização no Portainer
 
@@ -42,8 +50,8 @@ O destino do backup precisa ser novo; o script recusa sobrescritas. Copie os bac
 ## Validação desta alteração
 
 - Build de produção do Next.js aprovado.
-- 55 testes existentes do Guichê aprovados.
-- 43 testes da agenda na raiz e 43 sob `/lab`, incluindo cadastro inicial, concorrência, validações e preservação de usuários.
+- 56 testes do Guichê aprovados, incluindo confirmação da senha administrativa.
+- 46 testes da agenda na raiz e 46 sob `/lab`, incluindo cadastro inicial, recuperação administrativa, concorrência, validações e preservação de usuários.
 - Quatro testes de integração aprovados: instalação vazia aguardando cadastro, preservação de administrador anterior, encaminhamento e cadastro pela página com reinício real dos serviços e dados/sessões preservados.
 - O teste do inicializador usa o build de produção real e cabeçalhos do domínio HTTPS, com HTTP interno local; não é um teste do certificado externo.
 - O daemon Docker não estava disponível nesta máquina; a imagem precisa ser construída no ambiente de implantação. Não foram alterados o domínio ou o servidor de produção durante a preparação.
