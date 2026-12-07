@@ -21,5 +21,10 @@ test('SQLite local persiste dados e desfaz um lote inteiro em caso de erro', asy
   assert.equal(stale[0].meta.changes, 0);
   const reopened = new DatabaseSync(path.join(process.env.GUICHE_DATA_DIR, 'guiche.sqlite'));
   assert.equal(reopened.prepare('SELECT version FROM unit_state').get()?.version, 1);
+  reopened.exec('BEGIN IMMEDIATE');
+  try {
+    const readable = await DB.batch([DB.prepare('SELECT version FROM unit_state WHERE id=?').bind('unit')]);
+    assert.equal(readable[0].results[0].version, 1);
+  } finally { reopened.exec('ROLLBACK'); }
   reopened.close();
 });

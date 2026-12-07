@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { sqlite } from '../lib/local-env.ts';
+import { mutateQueue, queueSnapshot, exportQueue, clearQueueCaches, queueResponse, queueCacheStats } from '../lib/queue-store.ts';
+import { dayKey, type Member, type Patient } from '../lib/queue.ts';
+import { RETENTION_MS } from '../lib/retention.ts';
+const admin: Member = { email: 'a', name: 'Gestão', role: 'admin', location: 'Sala' };
+const reception: Member = { email: 'r', name: 'Recepção', role: 'reception', location: '' };
+const operator: Member = { email: 'o', name: 'Atendente', role: 'AC', location: 'Sala 1' };
+const tv: Member = { email: 't', name: 'TV', role: 'tv', location: '' };
+const kiosk: Member = { email: 'k', name: 'Tablet', role: 'kiosk', location: '' };
+const now = Date.now();
+function seed() {
+    clearQueueCaches();
+    sqlite.exec('DELETE FROM unit_state');
+    sqlite.prepare('INSERT INTO unit_state(id,data) VALUES (?,?)').run('unit', JSON.stringify({ members: [admin, reception, operator, tv, kiosk], counters: {} }));
+}
+const version = () => sqlite.prepare("SELECT version FROM unit_state WHERE id='unit'").get()!.version;
+test('chat e sessões não invalidam a fila; permissões, mutações e expiração continuam invalidando', async () => {
+    seed();
+    mutateQueue(reception, {action:'create',name:'Pessoa fictícia',service:'AC'},now);
+    const before=queueSnapshot(operator,null,now);
+    const {sendChat,readChat}=await import('../lib/chat.ts');
+    sendChat(reception,operator.email,'Mensagem fictícia',crypto.randomUUID());
+    readChat(operator,reception.email,Number.MAX_SAFE_INTEGER);
+    assert.equal(queueSnapshot(operator,null,now).etag,before.etag);
+    assert.equal(queueResponse(operator,null,before.etag,now).data,null);
+    // Different members with the same role share arrays, never the authenticated identity.
+    const meta=JSON.parse(String(sqlite.prepare("SELECT data FROM unit_state WHERE id='unit'").get()!.data));
+    const second={...operator,email:'second',name:'Outro atendente'};meta.members.push(second);
+    sqlite.prepare("UPDATE unit_state SET data=?,version=version+1 WHERE id='unit'").run(JSON.stringify(meta));
+    const a=queueSnapshot(operator,null,now),b=queueSnapshot(second,null,now);
+    assert.equal(a.data.patients,b.data.patients);assert.equal(b.data.me.email,'second');assert.notEqual(a.etag,b.etag);
+    assert.equal(queueCacheStats(now).payloads.entries,1);
+    meta.members=meta.members.filter((m:Member)=>m.email!==operator.email);
+    sqlite.prepare("UPDATE unit_state SET data=?,version=version+1 WHERE id='unit'").run(JSON.stringify(meta));
+    assert.throws(()=>queueResponse(operator,null,a.etag,now),/autorizado/);
+    assert.equal(queueCacheStats(now+60000).payloads.entries,0);
+});
+test('TV ociosa e reconsulta da mesma lease não gravam; duas TVs não anunciam a mesma chamada', () => {
+    seed(); const v = version();
+    assert.equal(mutateQueue(tv, { action: 'claimAnnouncement', lease: 'tv1' }, now), null);
+    assert.equal(version(), v);
+    mutateQueue(reception, { action: 'create', name: 'Paciente fictício', service: 'AC' }, now);
+    mutateQueue(operator, { action: 'call' }, now + 1);
+    const a = mutateQueue(tv, { action: 'claimAnnouncement', lease: 'tv1' }, now + 2) as { id: string };
+    const claimed = version();
+    assert.ok(a.id);
+    assert.equal(mutateQueue(tv, { action: 'claimAnnouncement', lease: 'tv2' }, now + 3), null);
+    assert.equal((mutateQueue(tv, { action: 'claimAnnouncement', lease: 'tv1' }, now + 3) as { id: string }).id, a.id);
+    assert.equal(version(), claimed);
+    assert.throws(() => mutateQueue(tv, { action: 'finishAnnouncement', id: a.id, lease: 'tv1' }, now + 3000), /7 segundos/);
+    mutateQueue(tv, { action: 'finishAnnouncement', id: a.id, lease: 'tv1' }, now + 7002);
+});
+test('expiração de lease persiste mesmo quando a tentativa não encontra outra chamada', () => {
+    seed(); mutateQueue(reception, { action: 'create', name: 'Paciente fictício', service: 'AC' }, now);
+    const p = queueSnapshot(admin, null, now).data.patients[0];
+    mutateQueue(operator, { action: 'call' }, now + 1);
+    mutateQueue(tv, { action: 'claimAnnouncement', lease: 'tv1' }, now + 2);
+    mutateQueue(operator, { action: 'start', id: p.id }, now + 3);
+    mutateQueue(operator, { action: 'finish', id: p.id }, now + 4);
+    const v = version();
+    assert.equal(mutateQueue(tv, { action: 'claimAnnouncement', lease: 'tv2' }, now + 45003), null);
+    assert.ok(Number(version()) > Number(v));
+    assert.ok(JSON.parse(String(sqlite.prepare("SELECT data FROM unit_state WHERE id GLOB 'a:*'").get()!.data)).ended);
+});
+test('cache invalida por alteração, data e limite exato das 24h; permissões e Excel são preservados', () => {
+    seed(); const created = now - 1000;
+    mutateQueue(reception, { action: 'create', name: 'Paciente AC', service: 'AC' }, created);
+    mutateQueue(reception, { action: 'create', name: 'Paciente RM', service: 'RM' }, created);
+    const a = queueSnapshot(admin, null, now), b = queueSnapshot(admin, null, now);
+    assert.equal(a.etag, b.etag);
+    assert.equal(queueSnapshot(operator, null, now).data.patients.length, 1);
+    assert.ok(exportQueue(operator, dayKey(created), now).length > 0);
+    assert.throws(() => exportQueue(reception, dayKey(created), now));
+    assert.throws(() => queueSnapshot(kiosk, null, now));
+    assert.throws(() => queueSnapshot(reception, '2020-01-01', now));
+    mutateQueue(reception, { action: 'edit', id: a.data.patients[0].id, name: 'Corrigido' }, now);
+    assert.notEqual(queueSnapshot(admin, null, now).etag, a.etag);
+    const before = queueSnapshot(admin, dayKey(created), created + RETENTION_MS - 1);
+    assert.equal(before.data.patients.length, 2);
+    const after = queueSnapshot(admin, dayKey(created), created + RETENTION_MS);
+    assert.equal(after.data.patients.length, 0); assert.deepEqual(after.data.dates, []);
+    assert.notEqual(before.etag, after.etag);
+});
+test('reenvio do tablet atravessa meia-noite sem duplicar e numeração não retrocede', () => {
+    seed(); const midnight = Date.parse(dayKey(now) + 'T23:59:59-03:00');
+    const body = { action: 'kioskCheckIn', service: 'AC' as const, name: 'A', requestId: crypto.randomUUID() };
+    const first = mutateQueue(kiosk, body, midnight);
+    assert.deepEqual(mutateQueue(kiosk, body, midnight + 2000), first);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM unit_state WHERE id GLOB 'p:*'").get()!.n, 1);
+    const next = mutateQueue(kiosk, { ...body, requestId: crypto.randomUUID() }, midnight + 3000) as { code: string };
+    assert.equal(next.code, 'AC-001');
+    assert.equal((queueSnapshot(admin, dayKey(midnight), midnight + 3000).data.patients as Patient[]).length, 1);
+});
+test('múltiplos processos cadastram senhas únicas sem perder pacientes', async () => {
+    seed();
+    const store = new URL('../lib/queue-store.ts', import.meta.url).href;
+    const code = `import { mutateQueue } from ${JSON.stringify(store)}; for(let i=0;i<5;i++) mutateQueue({email:'r'}, {action:'create',service:'AC',name:'Paciente fictício'});`;
+    await Promise.all(Array.from({ length: 4 }, () => new Promise<void>((resolve, reject) => {
+        const child = spawn(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', code], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+        let errors = ''; child.stderr.on('data', chunk => { errors += chunk; });
+        child.on('error', reject); child.on('close', code => code === 0 ? resolve() : reject(Error(errors)));
+    })));
+    const patients = queueSnapshot(admin, null).data.patients as Patient[];
+    assert.equal(patients.length, 20);
+    assert.equal(new Set(patients.map(p => p.code)).size, 20);
+    assert.equal(Math.max(...patients.map(p => p.number)), 20);
+});

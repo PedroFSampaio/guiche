@@ -10,6 +10,13 @@ const guichePort = Number(process.env.GUICHE_INTERNAL_PORT || 3001);
 const labPort = Number(process.env.LAB_INTERNAL_PORT || 3002);
 for (const value of [port, guichePort, labPort]) if (!Number.isInteger(value) || value < 1 || value > 65535) throw Error('Portas inválidas.');
 if (new Set([port, guichePort, labPort]).size !== 3) throw Error('As três portas devem ser diferentes.');
+// Next loads route modules lazily. Start maintenance here, before any HTTP access.
+process.env.GUICHE_DATA_DIR = path.resolve(root, process.env.GUICHE_DATA_DIR || '.local-data');
+process.env.GUICHE_BUILD = '0';
+process.env.GUICHE_RETENTION_MANAGED = '0';
+let retentionManaged = false;
+try { await import('../lib/local-env.ts'); retentionManaged = true; }
+catch (error) { console.error('Falha ao iniciar a retenção do guichê:', error.message); }
 const labDataDir = path.resolve(process.env.LAB_DATA_DIR || path.join(root, '.lab-data'));
 const labDb = path.join(labDataDir, 'agenda.sqlite');
 const gateway = createServiceGateway({ guichePort, labPort });
@@ -35,7 +42,7 @@ function schedule(name, definition) {
 }
 schedule('Guichê', () => ({
   args: [path.join(root, 'node_modules/next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(guichePort)],
-  env: { ...process.env, GUICHE_LOCAL: '1', GUICHE_BUILD: '0', GUICHE_DIST_DIR: process.env.GUICHE_DIST_DIR || '.next-local', NEXT_TELEMETRY_DISABLED: '1' }
+  env: { ...process.env, GUICHE_LOCAL: '1', GUICHE_BUILD: '0', GUICHE_RETENTION_MANAGED: retentionManaged ? '1' : '0', GUICHE_DIST_DIR: process.env.GUICHE_DIST_DIR || '.next-local', NEXT_TELEMETRY_DISABLED: '1' }
 }));
 schedule('Laboratório', () => {
   return {

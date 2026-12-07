@@ -70,6 +70,7 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
     CREATE INDEX IF NOT EXISTS idx_appointments_slot ON appointments(slot_id,status);
     CREATE INDEX IF NOT EXISTS idx_appointments_ubs ON appointments(ubs_id);
     CREATE INDEX IF NOT EXISTS idx_appointments_patient ON appointments(patient_id);
+    CREATE INDEX IF NOT EXISTS idx_transfers_appointment ON transfers(appointment_id);
     CREATE INDEX IF NOT EXISTS idx_agendas_date ON agendas(date,lab_id);
     CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires);
   `);
@@ -146,7 +147,24 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
   };
   applyRetention();
   const appointmentQuery = `SELECT ap.*,p.name patient_name,p.cpf,p.birth,p.phone,a.date,a.mode,a.start,a.end,a.closed,a.id agenda_id,a.lab_id,s.time,l.name lab_name,l.address lab_address,u.name ubs_name FROM appointments ap JOIN patients p ON p.id=ap.patient_id JOIN slots s ON s.id=ap.slot_id JOIN agendas a ON a.id=s.agenda_id JOIN orgs l ON l.id=a.lab_id JOIN orgs u ON u.id=ap.ubs_id`;
-  const decorate = row => ({ ...row, expires_on: addMonths(row.date,6), exams: all('SELECT e.*,ae.collected FROM appointment_exams ae JOIN exams e ON e.id=ae.exam_id WHERE ae.appointment_id=? ORDER BY e.name', row.id), transfers: all('SELECT t.id,t.reason,t.created_at,a.date old_date,l.name old_lab FROM transfers t JOIN slots s ON s.id=t.from_slot JOIN agendas a ON a.id=s.agenda_id JOIN orgs l ON l.id=a.lab_id WHERE t.appointment_id=? ORDER BY t.id', row.id) });
+  const decorateMany = rows => {
+    const exams = new Map(), transfers = new Map();
+    for (let offset=0;offset<rows.length;offset+=400) {
+      const ids=rows.slice(offset,offset+400).map(row=>row.id), placeholders=ids.map(()=>'?').join(',');
+      for (const record of all(`SELECT ae.appointment_id,e.*,ae.collected FROM appointment_exams ae JOIN exams e ON e.id=ae.exam_id WHERE ae.appointment_id IN (${placeholders}) ORDER BY e.name`,...ids)) {
+        const {appointment_id,...exam}=record;
+        if(!exams.has(appointment_id))exams.set(appointment_id,[]);
+        exams.get(appointment_id).push(exam);
+      }
+      for (const record of all(`SELECT t.appointment_id,t.id,t.reason,t.created_at,a.date old_date,l.name old_lab FROM transfers t JOIN slots s ON s.id=t.from_slot JOIN agendas a ON a.id=s.agenda_id JOIN orgs l ON l.id=a.lab_id WHERE t.appointment_id IN (${placeholders}) ORDER BY t.id`,...ids)) {
+        const {appointment_id,...transfer}=record;
+        if(!transfers.has(appointment_id))transfers.set(appointment_id,[]);
+        transfers.get(appointment_id).push(transfer);
+      }
+    }
+    return rows.map(row=>({...row,expires_on:addMonths(row.date,6),exams:exams.get(row.id)||[],transfers:transfers.get(row.id)||[]}));
+  };
+  const decorate = row => decorateMany([row])[0];
   const appointment = (user, id) => { const a = get(`${appointmentQuery} WHERE ap.id=?`, integer(id, 'Agendamento')); if (!a) fail('Agendamento não encontrado ou histórico excluído após 6 meses.', 404); if(addMonths(a.date,6)<=businessDate()) fail('Histórico de atendimento excluído após 6 meses.',404); if ((user.role === 'ubs' && a.ubs_id !== user.org_id) || (user.role === 'lab' && a.lab_id !== user.org_id)) fail('Você não tem acesso a este agendamento.', 403); return a; };
   const slotInfo = id => { const slot = get(`SELECT s.*,a.date,a.mode,a.closed,a.lab_id FROM slots s JOIN agendas a ON a.id=s.agenda_id WHERE s.id=?`, integer(id, 'Vaga')); if (!slot) fail('Vaga não encontrada.', 404); if (slot.closed) fail('A agenda está encerrada.'); if (!get('SELECT 1 FROM orgs WHERE id=? AND active=1 AND deleted=0',slot.lab_id)) fail('O laboratório está inativo.'); if (slot.date < businessDate()) fail('Não é possível reservar vagas em datas passadas.'); if (!get('SELECT 1 FROM week_labs WHERE week=? AND lab_id=?', monday(slot.date), slot.lab_id)) fail('Laboratório fora da escala.'); return slot; };
   const occupied = id => get("SELECT COUNT(*) n FROM appointments WHERE slot_id=? AND status!='cancelled'", id).n;
@@ -250,7 +268,7 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
         const labId=url.searchParams.get('lab_id')?integer(url.searchParams.get('lab_id'),'Laboratório'):null,ubsId=url.searchParams.get('ubs_id')?integer(url.searchParams.get('ubs_id'),'UBS'):null;
         if (from < reportRetention(businessDate()).earliest_date) fail('Os relatórios ficam disponíveis por 6 meses. Selecione uma data a partir de ' + reportRetention(businessDate()).earliest_date + '.');
         const rows=all(`${appointmentQuery} WHERE a.date BETWEEN ? AND ? AND (?!='ubs' OR ap.ubs_id=?) AND (?!='lab' OR a.lab_id=?) AND (? IS NULL OR a.lab_id=?) AND (? IS NULL OR ap.ubs_id=?) ORDER BY a.date,s.time,p.name`,from,to,user.role,user.org_id,user.role,user.org_id,labId,labId,ubsId,ubsId);
-        return json(res,200,rows.map(decorate));
+        return json(res,200,decorateMany(rows));
       }
       if (route === '/api/attendance-certificates' && method === 'POST') {
         const appointmentIds = ids(body.appointment_ids);
@@ -260,7 +278,7 @@ export function createApplication({ dbPath = path.join(root, 'data', 'agenda.sql
             if (!a.arrived_at || !['arrived','complete','partial','not_collected'].includes(a.status)) fail('Comprovante de comparecimento exige presença registrada pelo laboratório.');
           }
           for (const a of records) audit(user, 'attendance_certificate_issued', 'appointment', a.id);
-          return { issued_at: new Date().toISOString(), issued_by: user.name, appointments: records.map(decorate) };
+          return { issued_at: new Date().toISOString(), issued_by: user.name, appointments: decorateMany(records) };
         });
         return json(res, 200, result);
       }

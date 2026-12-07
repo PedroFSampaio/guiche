@@ -56,7 +56,8 @@ export type State = {
     counters: Record<string, number>;
 };
 export const emptyState = (): State => ({ members: [], patients: [], announcements: [], counters: {} });
-export const dayKey = (time = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(time);
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const dayKey = (time = Date.now()) => dayFormat.format(time);
 export function validBirthDate(value: string, now = Date.now()): boolean {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '1900-01-01' || value > dayKey(now))
         return false;

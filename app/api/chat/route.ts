@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { sessionMember } from '../../../lib/local-auth';
-import { canChat, chatSnapshot, readChat, sendChat } from '../../../lib/chat';
+import { canChat, chatSnapshot, chatSummary, readChat, sendChat } from '../../../lib/chat';
 import { requestHostAllowed, validateOrigin } from '../../../lib/request-origin';
 import { readInput } from '../../../lib/request-input';
 export const runtime = 'nodejs';
@@ -26,6 +26,7 @@ async function handle(request: Request) {
   const url = new URL(request.url);
   const before = Number(url.searchParams.get('before') || 0);
   if (!Number.isSafeInteger(before) || before < 0) throw Error('Página inválida.');
+  if (url.searchParams.get('summary') === '1') return Response.json(chatSummary(actor), { headers });
   return Response.json(chatSnapshot(actor, url.searchParams.get('conversation') || 'general', before), { headers });
  } catch (error) { return Response.json({ error: error instanceof Error ? error.message : 'Falha no chat.' }, { status: 400, headers }); }
 }

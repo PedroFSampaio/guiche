@@ -1,6 +1,6 @@
 {
   "name": "guiche-atendimento",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "private": true,
   "engines": {
     "node": ">=24.0.0"
@@ -13,7 +13,7 @@
     "start": "node scripts/run-local.mjs start",
     "start:integrado": "node scripts/start-unified.mjs",
     "test:laboratorio": "node laboratorio/scripts/check-integration.mjs",
-    "test:integracao": "node --test --test-concurrency=1 tests/integration/unified.test.mjs",
+    "test:integracao": "node --test --test-concurrency=1 tests/integration/unified.test.mjs tests/integration/laboratory-batch.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
     "build:local": "node scripts/run-local.mjs build",

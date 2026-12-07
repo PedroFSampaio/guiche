@@ -18,7 +18,27 @@ export function UpdateNotes({ version }: { version: string }) {
             </div>
             <div className="update-history">
                 <section>
-                    <div className="update-version"><h3>v{version}</h3><span>Atual</span><time dateTime="2026-11-25">25/11/2026</time></div>
+                    <div className="update-version"><h3>v{version}</h3><span>Atual</span><time dateTime="2026-12-07">07/12/2026</time></div>
+                    <ul>
+                        <li>Uso de memória reduzido: caches vencidos são descartados automaticamente e dados da mesma atividade são reaproveitados com as permissões de cada usuário.</li>
+                        <li>Mensagens e leituras do chat deixam de provocar recálculos desnecessários da fila.</li>
+                        <li>Cadastros, chamadas e alterações consultam somente os registros necessários, mantendo prioridade, numeração e regras de atendimento.</li>
+                        <li>Excel gerado em processo separado para manter a fila respondendo durante a exportação, com o mesmo conteúdo e formato.</li>
+                        <li>Listagens do laboratório mais rápidas, mantendo informações, exames, transferências e permissões.</li>
+                    </ul>
+                </section>
+                <section>
+                    <div className="update-version"><h3>v1.1.0</h3><time dateTime="2026-12-07">07/12/2026</time></div>
+                    <ul>
+                        <li>Atendimentos disponíveis por até 24 horas a partir do registro da chegada. Após esse prazo, os registros e as chamadas vinculadas são excluídos automaticamente.</li>
+                        <li>Mensagens gerais e privadas do chat disponíveis por até 24 horas após o envio, com exclusão automática após esse prazo.</li>
+                        <li>O histórico e a exportação Excel respeitam o prazo de 24 horas. Na primeira inicialização desta versão, os registros que já ultrapassaram esse prazo também são removidos.</li>
+                        <li>Melhorias de desempenho nas filas, no chat e nas atualizações automáticas, reduzindo consultas e gravações sem alterações.</li>
+                        <li>Numeração diária, prioridade, transferências, permissões de acesso e chamadas da TV mantidas.</li>
+                    </ul>
+                </section>
+                <section>
+                    <div className="update-version"><h3>v1.0.0</h3><time dateTime="2026-11-25">25/11/2026</time></div>
                     <ul>
                         <li>Tablet simplificado: apenas o nome, sem exigir sobrenome ou data de nascimento. Aceita nome simples, completo ou texto livre.</li>
                         <li>Confirmação da senha atualizada para mostrar somente nome e atendimento escolhido.</li>

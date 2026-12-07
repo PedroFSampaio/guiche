@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { createApplication } from '../../laboratorio/server.mjs';
 
 import { createServiceGateway } from '../../scripts/service-gateway.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { unzipSync, strFromU8 } from 'fflate';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 function temporary(t) {
@@ -29,7 +31,7 @@ function rawRequest(url, { data, headers = {} } = {}) {
       response.on('data', chunk => chunks.push(chunk)); response.on('error', reject);
       response.on('end', () => {
         const text = Buffer.concat(chunks).toString();
-        resolve({ status: response.statusCode, json: response.headers['content-type']?.includes('application/json') ? JSON.parse(text) : null,
+        resolve({ status: response.statusCode, raw: Buffer.concat(chunks), json: response.headers['content-type']?.includes('application/json') ? JSON.parse(text) : null,
           headers: { get: name => response.headers[name.toLowerCase()] ?? null, getSetCookie: () => response.headers['set-cookie'] || [] } });
       });
     });
@@ -49,6 +51,32 @@ test('Instalação nova aguarda cadastro pela página sem gerar credenciais em a
   assert.equal(reopened.db.prepare('SELECT count(*) n FROM users').get().n, 0);
   assert.equal(reopened.db.prepare('SELECT count(*) n FROM exams').get().n, 6);
   await reopened.close();
+});
+
+test('Inicialização limpa atendimentos e chat vencidos antes de qualquer acesso HTTP', async t => {
+  const directory = temporary(t), data = path.join(directory, 'guiche'); mkdirSync(data);
+  const file = path.join(data, 'guiche.sqlite'), db = new DatabaseSync(file), now = Date.now();
+  db.exec(`CREATE TABLE unit_state(id TEXT PRIMARY KEY,version INTEGER DEFAULT 0 NOT NULL,data TEXT NOT NULL);
+    CREATE TABLE chat_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,sender TEXT NOT NULL,sender_name TEXT NOT NULL,recipient TEXT NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL,client_id TEXT NOT NULL,UNIQUE(sender,client_id));`);
+  db.prepare('INSERT INTO unit_state(id,data) VALUES (?,?)').run('unit', JSON.stringify({ members: [{email:'ficticio',role:'admin'}], counters: {} }));
+  for (const [id,created] of [['expired',now-86400001],['keep',now]]) {
+    db.prepare('INSERT INTO unit_state(id,data) VALUES (?,?)').run('p:'+id, JSON.stringify({id,created,day:'2026-12-07'}));
+    db.prepare("INSERT INTO chat_messages(sender,sender_name,recipient,created,body,client_id) VALUES ('ficticio','Equipe','general',?,?,?)").run(created,id,id);
+  }
+  db.close();
+  const ports = await Promise.all([freePort(),freePort(),freePort()]);
+  const child = spawn(process.execPath, [path.join(root,'scripts/start-unified.mjs')], { cwd: root, env: {...process.env,PORT:String(ports[0]),GUICHE_INTERNAL_PORT:String(ports[1]),LAB_INTERNAL_PORT:String(ports[2]),HOST:'127.0.0.1',GUICHE_DATA_DIR:data,LAB_DATA_DIR:path.join(directory,'lab')}, windowsHide:true, stdio:['ignore','pipe','pipe','ipc'] });
+  let log=''; child.stdout.on('data',d=>{log+=d;});child.stderr.on('data',d=>{log+=d;});
+  try {
+    for(let i=0;i<150&&!log.includes('Guichê e laboratório na porta');i++) { assert.equal(child.exitCode,null,log); await new Promise(r=>setTimeout(r,100)); }
+    assert.ok(log.includes('Guichê e laboratório na porta'),log);
+    const read = new DatabaseSync(file,{readOnly:true});
+    try {
+      assert.deepEqual(read.prepare("SELECT id FROM unit_state WHERE id GLOB 'p:*'").all().map(r=>r.id),['p:keep']);
+      assert.deepEqual(read.prepare('SELECT body FROM chat_messages').all().map(r=>r.body),['keep']);
+      assert.equal(JSON.parse(read.prepare("SELECT data FROM unit_state WHERE id='unit'").get().data).members[0].email,'ficticio');
+    } finally { read.close(); }
+  } finally { if(child.exitCode===null){const ended=once(child,'exit');child.send('shutdown');await ended;} }
 });
 
 test('Instalação anterior preserva o administrador e não redefine a senha', async t => {
@@ -117,6 +145,17 @@ test('Inicializador integrado preserva login, dados e administrador após reinic
     assert.match(l.headers.getSetCookie()[0], /; Secure/); assert.match(l.headers.getSetCookie()[0], /; Path=\/lab\//);
     const both = gc + '; ' + lc;
     assert.equal((await request('/api/queue', { action: 'create', name: 'Paciente Fictício Preservado', service: 'AC' }, both)).status, 200);
+    const queue = await request('/api/queue', undefined, both);
+    const etag = queue.headers.get('etag');
+    assert.ok(etag);
+    const pendingWorkbook=request('/api/queue?export=xlsx&day='+queue.json.day,undefined,both);
+    assert.equal((await request('/api/queue',undefined,both)).status,200);
+    const workbook=await pendingWorkbook;assert.equal(workbook.status,200);
+    assert.match(workbook.headers.get('content-type'),/spreadsheetml/);
+    assert.ok(strFromU8(unzipSync(workbook.raw)['xl/worksheets/sheet1.xml']).includes('Paciente Fictício Preservado'));
+    const conditional = await rawRequest(`http://127.0.0.1:${port}/api/queue`, { headers: { host: 'chat.saomanuel.sp.gov.br', cookie: both, 'if-none-match': etag } });
+    assert.equal(conditional.status, 304);
+    assert.equal((await rawRequest(`http://127.0.0.1:${port}/api/queue`, { headers: { host: 'chat.saomanuel.sp.gov.br', 'if-none-match': etag } })).status, 401);
     assert.equal((await request('/lab/api/me', undefined, gc)).status, 401);
     assert.equal((await request('/api/queue', undefined, lc)).status, 401);
     const labMe = (await request('/lab/api/me', undefined, both)).json;

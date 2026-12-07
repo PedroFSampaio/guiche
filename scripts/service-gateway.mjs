@@ -20,7 +20,8 @@ export function createServiceGateway({ guichePort, labPort, timeoutMs = 15000 })
       res.writeHead(response.statusCode, forwardHeaders(response.headers));
       response.on('error', () => res.destroy()); response.pipe(res);
     });
-    upstream.setTimeout(timeoutMs, () => upstream.destroy(new Error('Timeout')));
+    const historyExport = !laboratory && req.method === 'GET' && pathname === '/api/queue' && new URL(req.url,'http://localhost').searchParams.get('export') === 'xlsx';
+    upstream.setTimeout(historyExport ? Math.max(timeoutMs,300000) : timeoutMs, () => upstream.destroy(new Error('Timeout')));
     upstream.on('error', () => {
       if (res.headersSent) { res.destroy(); return; }
       res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });

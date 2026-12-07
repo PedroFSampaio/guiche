@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Member } from '../lib/queue.ts';
 process.env.GUICHE_DATA_DIR = mkdtempSync(path.join(tmpdir(), 'guiche-chat-test-'));
 const { sqlite } = await import('../lib/local-env.ts');
-const { chatSnapshot, sendChat, readChat } = await import('../lib/chat.ts');
+const { chatSnapshot, chatSummary, sendChat, readChat } = await import('../lib/chat.ts');
 const a: Member = { email:'a', name:'Ana', role:'reception', location:'' };
 const b: Member = { email:'b', name:'Bruno', role:'AC', location:'' };
 const c: Member = { email:'c', name:'Carla', role:'admin', location:'' };
@@ -51,4 +51,23 @@ test('contato removido mantém histórico privado e não pode receber novas mens
  assert.throws(()=>sendChat(a,b.email,'Nova',randomUUID())); assert.throws(()=>chatSnapshot(b));
  assert.throws(()=>sendChat(a,'general','  ',randomUUID()));
  assert.throws(()=>sendChat(a,'general','x'.repeat(2001),randomUUID()));
+});
+
+test('mensagens vencem em 24 horas inclusive em paginação, avisos e contagem de não lidas', () => {
+ seed(); const now = Date.now(), cutoff = now - 86400000;
+ sendChat(a,b.email,'Privada expirada',randomUUID());
+ sendChat(a,'general','Geral expirada',randomUUID());
+ sqlite.prepare('UPDATE chat_messages SET created=?').run(cutoff);
+ sendChat(c,b.email,'Privada recente',randomUUID());
+ sqlite.prepare("UPDATE chat_messages SET created=? WHERE body='Privada recente'").run(cutoff + 1);
+ const summary = chatSummary(b,now);
+ assert.deepEqual(summary.unread,{c:1});
+ assert.equal(summary.latest?.body,'Privada recente');
+ assert.equal('messages' in summary,false);
+ assert.deepEqual(chatSnapshot(b,'general',0,now).messages,[]);
+ assert.deepEqual(chatSnapshot(b,a.email,999999,now).messages,[]);
+ assert.equal(chatSnapshot(b,c.email,0,now).messages.length,1);
+ assert.deepEqual(chatSummary(b,now+1).unread,{});
+ assert.equal(chatSummary(b,now+1).latest,null);
+ assert.deepEqual(chatSnapshot(b,c.email,0,now+1).messages,[]);
 });

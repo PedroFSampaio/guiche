@@ -64,7 +64,8 @@ test('numeração reinicia em 001 e pendência e anúncio anteriores não bloque
     assert.equal(JSON.stringify(state.announcements[0]), oldAnnouncement);
 });
 
-test('histórico e Excel continuam disponíveis em outro processo usando o mesmo diretório persistente', () => {
+test('histórico e Excel dentro das 24 horas continuam disponíveis depois de reiniciar', () => {
+    const recent = Date.now() - 60000, recentDay = dayKey(recent);
     const folder = mkdtempSync(path.join(tmpdir(), 'guiche-update-persistence-'));
     const localEnv = new URL('../lib/local-env.ts', import.meta.url).href;
     const auth = new URL('../lib/local-auth.ts', import.meta.url).href;
@@ -77,7 +78,7 @@ test('histórico e Excel continuam disponíveis em outro processo usando o mesmo
         const admin = ${JSON.stringify(admin)};`;
     const write = common + `
         const state = emptyState(); state.members = [admin];
-        mutate(state, admin, {action:'create', name:'Paciente Preservado', service:'AC'}, ${before});
+        mutate(state, admin, {action:'create', name:'Paciente Preservado', service:'AC'}, ${recent});
         sqlite.prepare('INSERT INTO unit_state(id,data) VALUES (?,?)').run('unit', JSON.stringify({members:state.members,counters:state.counters}));
         sqlite.prepare('INSERT INTO unit_state(id,data) VALUES (?,?)').run('p:'+state.patients[0].id, JSON.stringify(state.patients[0]));
         sqlite.close();`;
@@ -86,8 +87,8 @@ test('histórico e Excel continuam disponíveis em outro processo usando o mesmo
         ensureDefaultAdmin();
         const root = JSON.parse(sqlite.prepare("SELECT data FROM unit_state WHERE id='unit'").get().data);
         const state = {...root, announcements:[], patients:sqlite.prepare("SELECT data FROM unit_state WHERE id LIKE 'p:%'").all().map(row=>JSON.parse(row.data))};
-        assert.equal(historyRows(state,admin,'2026-11-19')[0][2],'Paciente Preservado');
-        assert.ok(historyWorkbook(state,admin,'2026-11-19').length>0);
+        assert.equal(historyRows(state,admin,${JSON.stringify(recentDay)})[0][2],'Paciente Preservado');
+        assert.ok(historyWorkbook(state,admin,${JSON.stringify(recentDay)}).length>0);
         sqlite.close();`;
     for (const script of [write, restart]) {
         const result = spawnSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', script], {

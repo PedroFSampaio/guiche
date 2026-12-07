@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {unzipSync,strFromU8} from 'fflate';
+import {sqlite} from '../lib/local-env.ts';
+import {mutateQueue,exportQueue,clearQueueCaches} from '../lib/queue-store.ts';
+import {generateHistoryExport} from '../lib/history-export-job.ts';
+import {dayKey,type Member} from '../lib/queue.ts';
+test('Excel em processo separado mantém o arquivo, os setores, a retenção e as recusas de acesso',async()=>{
+ const members:Member[]=[{email:'a',name:'Gestão',role:'admin',location:'Sala'},{email:'o',name:'AC',role:'AC',location:'Sala'},{email:'r',name:'Recepção',role:'reception',location:''}];
+ clearQueueCaches();sqlite.exec('DELETE FROM unit_state');sqlite.prepare('INSERT INTO unit_state(id,data) VALUES (?,?)').run('unit',JSON.stringify({members,counters:{}}));
+ const now=Date.now(),day=dayKey(now);
+ mutateQueue(members[0],{action:'create',name:'=Pessoa & <Fictícia>',service:'AC'},now);
+ mutateQueue(members[0],{action:'create',name:'Outro setor fictício',service:'RM'},now);
+ const expired={id:'old',day,created:now-86400001,events:[]};sqlite.prepare('INSERT INTO unit_state(id,data) VALUES (?,?)').run('p:old',JSON.stringify(expired));
+ const xml=(bytes:Uint8Array)=>Object.fromEntries(Object.entries(unzipSync(bytes)).map(([name,data])=>[name,strFromU8(data)]));
+ const [admin,operator]=await Promise.all([generateHistoryExport('a',day),generateHistoryExport('o',day)]);
+ assert.deepEqual(xml(admin),xml(exportQueue(members[0],day)));
+ assert.deepEqual(xml(operator),xml(exportQueue(members[1],day)));
+ await assert.rejects(generateHistoryExport('r',day),/não pode exportar/);
+ await assert.rejects(generateHistoryExport('removed',day),/autorizado/);
+ await assert.rejects(generateHistoryExport('a','invalid'),/Data inválida/);
+ const controller=new AbortController();controller.abort();await assert.rejects(generateHistoryExport('a',day,controller.signal),/cancelada/);
+ const queuedController=new AbortController();
+ const running=generateHistoryExport('a',day),queued=generateHistoryExport('a',day,queuedController.signal);
+ queuedController.abort();await assert.rejects(queued,/cancelada/);await running;
+ const activeController=new AbortController(),cancelled=generateHistoryExport('a',day,activeController.signal);
+ activeController.abort();await assert.rejects(cancelled,/cancelada/);
+ let ticks=0;const timer=setInterval(()=>ticks++,10);
+ try{await generateHistoryExport('a',day);assert.ok(ticks>0,'A exportação deve deixar o loop principal responder.');}finally{clearInterval(timer);}
+});
