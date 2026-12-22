@@ -1,4 +1,4 @@
-# Guichê — versão 1.0.0
+# Guichê — versão 1.1.2
 
 Sistema local da unidade com usuário e senha, filas por atividade e painel da televisão. Requer Node.js 24 ou superior e dependências instaladas.
 
@@ -33,7 +33,7 @@ Para ativar o autoatendimento, cadastre um acesso com a função **Tablet de aut
 
 A tela do tablet utiliza opções largas em uma coluna, letras grandes, etapas numeradas e confirmação ampliada, sem marca ou textos complementares. O paciente informa apenas o nome (simples ou completo, em texto livre, até 160 caracteres) e toca em **Alto Custo**, **Retirada de medicamentos** ou **Entrega de documentos**. O botão toca um bipe e anuncia a atividade quando o áudio está disponível. A janela de confirmação mostra os dados e a opção escolhida. Após tocar em **Confirmar senha**, a senha entra na fila existente e é exibida na tela; o formulário é limpo para o próximo paciente. O tablet não consulta pacientes, histórico ou chat. A recepção continua disponível para correções e atendimento prioritário.
 
-As filas seguem prioridade e ordem de entrada por atividade e dia, no fuso de São Paulo. Transferências e atividades adicionais mantêm o registro do paciente. Cancelamentos, ausências e conclusões permanecem no histórico. O Excel informa chegada, chamada, início, responsável e resultado.
+As filas seguem prioridade e ordem de chegada por atividade e dia, no fuso de São Paulo. Desde a versão 1.1.2, ao **encerrar e encaminhar** ou transferir para outra atividade, o paciente entra na fila de destino pelo **horário da chegada original à unidade**, dentro da mesma prioridade. O paciente só fica disponível para ser chamado no novo setor depois do encaminhamento; pacientes já chamados ou em atendimento continuam normalmente. A senha do setor de destino é gerada na transferência, por isso a sequência numérica das senhas pode ser diferente da ordem de chamada. Transferências e atividades adicionais mantêm o mesmo registro do paciente e registram o horário real da movimentação no histórico. Cancelamentos, ausências e conclusões permanecem no histórico. O Excel informa chegada, chamada, início, responsável e resultado.
 
 O painel alterna suavemente entre rosa (Alto Custo), amarelo (Controlados/Retirada) e cinza (Documentos). O último paciente permanece até a próxima chamada. Anúncios são serializados com mínimo de sete segundos e espera pelo término da voz. Início e ausência exigem anúncio exibido. Depois do início, é possível encerrar ou concluir e encaminhar.
 

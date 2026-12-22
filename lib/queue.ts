@@ -250,5 +250,20 @@ export function mutate(s: State, m: Member, b: QueueAction, now = Date.now()) {
             a.ended = now;
     return { ok: true };
 }
-function transfer(s: State, p: Patient, service: Service, now: number) { event(p, `Transferido de ${SERVICES[p.service]} (${p.code}) para ${SERVICES[service]}.`, now); p.service = service; Object.assign(p, allocate(s, service, p.day)); p.next = p.next.filter(x => x !== service); p.status = 'waiting'; p.queued = now; p.owner = undefined; p.calledByName = undefined; p.calledByUsername = undefined; p.called = undefined; p.announced = undefined; p.started = undefined; p.subsequent = []; }
+function transfer(s: State, p: Patient, service: Service, now: number) {
+    event(p, `Transferido de ${SERVICES[p.service]} (${p.code}) para ${SERVICES[service]}.`, now);
+    p.service = service;
+    Object.assign(p, allocate(s, service, p.day));
+    p.next = p.next.filter(x => x !== service);
+    p.status = 'waiting';
+    // Time spent at another service does not reset the original arrival order.
+    p.queued = p.created;
+    p.owner = undefined;
+    p.calledByName = undefined;
+    p.calledByUsername = undefined;
+    p.called = undefined;
+    p.announced = undefined;
+    p.started = undefined;
+    p.subsequent = [];
+}
 function announce(s: State, p: Patient, m: Member, now: number, location?: string) { const local = m.role === 'admin' ? String(location || '').trim() : m.location; assert(local, 'Informe o local de atendimento.'); const a: Announcement = { id: crypto.randomUUID(), patientId: p.id, day: dayKey(now), name: p.name, code: p.code, service: p.service, location: local, owner: m.email, created: now }; s.announcements.push(a); return a; }

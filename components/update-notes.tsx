@@ -18,7 +18,14 @@ export function UpdateNotes({ version }: { version: string }) {
             </div>
             <div className="update-history">
                 <section>
-                    <div className="update-version"><h3>v{version}</h3><span>Atual</span><time dateTime="2026-12-07">07/12/2026</time></div>
+                    <div className="update-version"><h3>v{version}</h3><span>Atual</span><time dateTime="2026-12-22">22/12/2026</time></div>
+                    <ul>
+                        <li>Ao encerrar e encaminhar para outra atividade, o paciente entra na fila pelo horário da chegada original à unidade, respeitando as prioridades de atendimento.</li>
+                        <li>Transferências entre atividades também usam a chegada original. O encaminhamento não interrompe pacientes já chamados ou em atendimento.</li>
+                    </ul>
+                </section>
+                <section>
+                    <div className="update-version"><h3>v1.1.1</h3><time dateTime="2026-12-07">07/12/2026</time></div>
                     <ul>
                         <li>Uso de memória reduzido: caches vencidos são descartados automaticamente e dados da mesma atividade são reaproveitados com as permissões de cada usuário.</li>
                         <li>Mensagens e leituras do chat deixam de provocar recálculos desnecessários da fila.</li>
