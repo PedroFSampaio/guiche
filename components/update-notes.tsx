@@ -18,7 +18,16 @@ export function UpdateNotes({ version }: { version: string }) {
             </div>
             <div className="update-history">
                 <section>
-                    <div className="update-version"><h3>v{version}</h3><span>Atual</span><time dateTime="2026-12-22">22/12/2026</time></div>
+                    <div className="update-version"><h3>v{version}</h3><span>Atual</span><time dateTime="2026-12-30">30/12/2026</time></div>
+                    <ul>
+                        <li>Portal Saúde na página inicial, com acesso ao Guichê em /guiche e ao Laboratório em /lab/.</li>
+                        <li>Prévia das telas reais de login com botão Entrar para abrir cada sistema, ícones próprios e espaço reservado para Pedidos em /pedidos.</li>
+                        <li>Contas, sessões e permissões continuam independentes entre Guichê e Laboratório.</li>
+                        <li>Atalhos antigos da TV com ?panel=tv são encaminhados para o novo endereço do painel.</li>
+                    </ul>
+                </section>
+                <section>
+                    <div className="update-version"><h3>v1.1.2</h3><time dateTime="2026-12-22">22/12/2026</time></div>
                     <ul>
                         <li>Ao encerrar e encaminhar para outra atividade, o paciente entra na fila pelo horário da chegada original à unidade, respeitando as prioridades de atendimento.</li>
                         <li>Transferências entre atividades também usam a chegada original. O encaminhamento não interrompe pacientes já chamados ou em atendimento.</li>

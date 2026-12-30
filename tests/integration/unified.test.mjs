@@ -106,6 +106,37 @@ test('Encaminhamento de produção mantém fronteiras de rotas e a falha de um s
   assert.equal((await fetch(origin + '/laboratorio')).status, 200);
 });
 
+test('Encaminhador isola cookies nos dois sentidos e serve o portal mesmo sem Next', async t => {
+  const mock = (own, foreign) => http.createServer((req, res) => {
+    res.writeHead(200, {'Set-Cookie': [own + '=; Max-Age=0', foreign + '=; Max-Age=0']});
+    res.end(req.headers.cookie || '');
+  });
+  const g = mock('guiche_session','agenda_session'), l = mock('agenda_session','guiche_session');
+  const gateway = createServiceGateway({guichePort: await listen(g), labPort: await listen(l)});
+  t.after(() => { gateway.close(); if (g.listening) g.close(); l.close(); });
+  const origin = 'http://127.0.0.1:' + await listen(gateway);
+  const headers = {Cookie:'agenda_session=l; outro=x; guiche_session=g'};
+  for (const [url, name, value] of [['/api/auth','guiche_session','g'],['/lab/api/me','agenda_session','l']]) {
+    const reply = await rawRequest(origin+url, {headers});
+    assert.equal(reply.raw.toString(), name+'='+value);
+    assert.deepEqual(reply.headers.getSetCookie(), [name+'=; Max-Age=0']);
+  }
+  assert.equal((await rawRequest(origin+'/guiche', {headers})).raw.length, 0);
+  await new Promise(resolve=>g.close(resolve));
+  assert.equal((await rawRequest(origin+'/guiche')).status, 502);
+  assert.equal((await rawRequest(origin+'/lab/api/me',{headers})).status, 200);
+  const home = await rawRequest(origin+'/', {headers});
+  assert.equal(home.status, 200);
+  assert.ok(home.raw.toString().includes('Portal Saúde'));
+  const tag = home.headers.get('etag');
+  assert.ok(tag);
+  const cached = await rawRequest(origin+'/', {headers:{'If-None-Match':tag}});
+  assert.equal(cached.status, 304);
+  assert.equal(cached.raw.length, 0);
+  assert.equal((await rawRequest(origin+'/pedidos',{headers:{'If-None-Match':tag}})).status, 200);
+  assert.equal((await rawRequest(origin+'/?panel=tv',{headers:{'If-None-Match':tag}})).status, 307);
+});
+
 test('Inicializador integrado preserva login, dados e administrador após reiniciar os três processos', async t => {
   assert.ok(existsSync(path.join(root, '.next-local/BUILD_ID')), 'Execute npm run build antes deste teste.');
   const directory = temporary(t);
@@ -132,6 +163,22 @@ test('Inicializador integrado preserva login, dados e administrador após reinic
   // Registered after directory cleanup, so explicitly stop in finally before cleanup runs.
   try {
     await start();
+    const hub=await request('/');
+    assert.equal(hub.status,200);assert.match(hub.headers.get('content-type'),/text\/html/);
+    const hubHtml=hub.raw.toString('utf8');
+    assert.ok(hubHtml.includes('Portal Saúde'));
+    for(const route of ['/guiche','/lab/','/pedidos'])assert.ok(hubHtml.includes('href="'+route+'"'));
+    assert.ok(hubHtml.includes('<h2>Laboratório</h2>'));
+    assert.equal(hub.headers.getSetCookie().length,0);
+    const guichePage=await request('/guiche');assert.equal(guichePage.status,200);
+    assert.ok(guichePage.raw.toString().includes('Bem-vindo de volta.'));
+    assert.equal((await request('/guiche/')).headers.get('location'),'/guiche');
+    const legacyTV=await request('/?panel=tv');assert.equal(legacyTV.status,307);assert.equal(legacyTV.headers.get('location'),'/guiche?panel=tv');
+    const pedidosPage=await request('/pedidos');assert.equal(pedidosPage.status,200);assert.ok(pedidosPage.raw.toString('utf8').includes('Em breve'));
+    assert.equal((await request('/pedidos/api/auth')).status,404);
+    assert.equal((await request('/pedidos/api/login',{username:'admin',password:'Ficticio-sem-login'})).status,404);
+    assert.equal((await request('/portal/favicon.svg')).status,200);
+    const labPage=await request('/lab/');assert.equal(labPage.status,200);assert.ok(labPage.raw.toString().includes('Agenda Municipal'));
     const credentials = { username: 'gestor-web', password: 'SenhaFicticiaCadastradaNaPagina123!' };
     const setup = (await request('/lab/api/config')).json;
     assert.equal(setup.bootstrap, true);
@@ -144,6 +191,42 @@ test('Inicializador integrado preserva login, dados e administrador após reinic
     const gc = g.headers.getSetCookie()[0].split(';')[0], lc = l.headers.getSetCookie()[0].split(';')[0];
     assert.match(l.headers.getSetCookie()[0], /; Secure/); assert.match(l.headers.getSetCookie()[0], /; Path=\/lab\//);
     const both = gc + '; ' + lc;
+    for (const reply of [g, l]) {
+      const cookie = reply.headers.getSetCookie()[0];
+      for (const attribute of ['HttpOnly', 'SameSite=Strict', 'Secure']) assert.ok(cookie.includes(attribute));
+      assert.match(reply.headers.get('cache-control'), /no-store/);
+    }
+    assert.match(g.headers.getSetCookie()[0], /^guiche_session=.*; Path=\/;/);
+    assert.match(lc, /^agenda_session=/);
+    for (const cookie of ['', lc]) {
+      assert.equal((await request('/api/auth', undefined, cookie)).json.me, null);
+      assert.equal((await request('/api/chat?summary=1', undefined, cookie)).status, 401);
+      assert.equal((await request('/api/queue?export=xlsx', undefined, cookie)).status, 401);
+      const denied = await request('/api/queue', {action:'create', name:'Teste isolado', service:'AC'}, cookie);
+      assert.ok([400, 401].includes(denied.status));
+      assert.match(denied.json.error, /Entre na sua conta/);
+    }
+    for (const cookie of ['', gc]) {
+      assert.equal((await request('/lab/api/me', undefined, cookie)).status, 401);
+      assert.equal((await request('/lab/api/logout', {}, cookie)).status, 401);
+    }
+    await Promise.all([both, lc + '; ' + gc].map(async cookie => {
+      const [chat, me, lab, home, future] = await Promise.all(
+        ['/api/chat?summary=1', '/api/auth', '/lab/api/me', '/', '/pedidos'].map(url => request(url, undefined, cookie))
+      );
+      assert.equal(chat.status, 200);
+      assert.equal(me.json.me.username, 'admin');
+      assert.equal(lab.json.user.username, credentials.username);
+      for (const page of [home, future]) {
+        assert.equal(page.headers.getSetCookie().length, 0);
+        assert.doesNotMatch(page.raw.toString(), /guiche_session|agenda_session|gestor-web/);
+      }
+    }));
+    assert.equal((await request('/lab/api/logout', {}, both)).status, 403);
+    assert.equal((await request('/lab/api/me', undefined, lc)).status, 200);
+    const authenticatedHub=await request('/',undefined,both);
+    assert.equal(authenticatedHub.status,200);assert.ok(authenticatedHub.raw.toString('utf8').includes('Portal Saúde'));
+    assert.equal(authenticatedHub.headers.getSetCookie().length,0);
     assert.equal((await request('/api/queue', { action: 'create', name: 'Paciente Fictício Preservado', service: 'AC' }, both)).status, 200);
     const queue = await request('/api/queue', undefined, both);
     const etag = queue.headers.get('etag');
@@ -181,6 +264,36 @@ test('Inicializador integrado preserva login, dados e administrador após reinic
     assert.equal((await request('/lab/api/me', undefined, both)).status, 200);
     assert.equal((await request('/lab/api/login', credentials)).status, 200);
     assert.equal((await request('/lab/api/logout', {}, both, labMe.csrf)).status, 200);
+    assert.equal((await request('/lab/api/me', undefined, both)).status, 401);
+    const newLab = await request('/lab/api/login', credentials);
+    const active = gc + '; ' + newLab.headers.getSetCookie()[0].split(';')[0];
     assert.equal((await request('/api/queue', undefined, both)).status, 200);
+    assert.equal((await request('/api/auth',{action:'logout'},active)).status,200);
+    assert.equal((await request('/lab/api/me', undefined, active)).status, 200);
+    assert.equal((await request('/api/chat', undefined, active)).status, 401);
+    assert.equal((await request('/api/queue?export=xlsx', undefined, active)).status, 401);
+    assert.equal((await request('/api/queue',undefined,gc)).status,401);
+    assert.equal((await request('/guiche')).status,200);
+
+    // Advance only the session deadlines in the disposable test databases.
+    function expireSessions(file) {
+      const db = new DatabaseSync(path.join(directory, file));
+      try { assert.ok(db.prepare('UPDATE sessions SET expires = ?').run(Date.now() - 1000).changes > 0); }
+      finally { db.close(); }
+    }
+    const loginAgain = await request('/api/auth', {action:'login', username:'admin', password:'GuicheFicticio2026!'});
+    assert.equal(loginAgain.status, 200);
+    const renewed = loginAgain.headers.getSetCookie()[0].split(';')[0];
+    const labCookie = newLab.headers.getSetCookie()[0].split(';')[0];
+    const pair = renewed + '; ' + labCookie;
+    expireSessions('guiche/guiche.sqlite');
+    assert.equal((await request('/api/queue', undefined, pair)).status, 401);
+    assert.equal((await request('/lab/api/me', undefined, pair)).status, 200);
+    const nextLogin = await request('/api/auth', {action:'login', username:'admin', password:'GuicheFicticio2026!'});
+    assert.equal(nextLogin.status, 200);
+    const nextPair = nextLogin.headers.getSetCookie()[0].split(';')[0] + '; ' + labCookie;
+    expireSessions('lab/agenda.sqlite');
+    assert.equal((await request('/lab/api/me', undefined, nextPair)).status, 401);
+    assert.equal((await request('/api/queue', undefined, nextPair)).status, 200);
   } finally { await stop(); }
 });

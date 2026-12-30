@@ -1,18 +1,20 @@
 "use client";
-import { UpdateNotes } from '../components/update-notes';
-import packageInfo from '../package.json';
-import { configurePatientVoice } from '../lib/patient-voice';
-import { useTelevisionAudio } from '../hooks/use-television-audio';
-import { lastDisplayedAnnouncement } from '../lib/displayed-announcement';
-import { InternalChat } from '../components/internal-chat';
-import { isReserveAdmin } from '../lib/reserve-admin';
-import { TelevisionScreen } from '../components/television-screen';
-import { KioskScreen } from '../components/kiosk-screen';
-import { Login, Team, signOut, DeviceControls } from '../components/local-access';
+import { UpdateNotes } from '../../components/update-notes';
+import { queuePollInterval } from '../../lib/queue-poll';
+import packageInfo from '../../package.json';
+import { configurePatientVoice } from '../../lib/patient-voice';
+import { useTelevisionAudio } from '../../hooks/use-television-audio';
+import { lastDisplayedAnnouncement } from '../../lib/displayed-announcement';
+import { InternalChat } from '../../components/internal-chat';
+import { isReserveAdmin } from '../../lib/reserve-admin';
+import { TelevisionScreen } from '../../components/television-screen';
+import { KioskScreen } from '../../components/kiosk-screen';
+import { Login, Team, signOut, DeviceControls } from '../../components/local-access';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Users, Monitor, History, HeartPulse, ClipboardList, Settings, type LucideIcon } from 'lucide-react';
-import { SERVICES, dayKey, spokenName, isPending, type Service, type Patient, type Member, type Announcement } from '../lib/queue';
+import { SERVICES, dayKey, spokenName, isPending, type Service, type Patient, type Member, type Announcement } from '../../lib/queue';
 type Data = {
+    login?: boolean;
     tvPending?: boolean;
     kioskPending?: boolean;
     kiosk?: boolean;
@@ -104,11 +106,23 @@ export default function Home() {
     useEffect(() => {
         const lifecycle = refreshSequence;
         const initial = setTimeout(() => void refresh(true), 0);
+        return () => { clearTimeout(initial); lifecycle.current++; };
+    }, [refresh]);
+    const pollInterval = online ? queuePollInterval(data) : 2000;
+    useEffect(() => {
         const poll = () => { if (document.visibilityState === 'visible' || view === 'tv' || previousRole.current === 'tv' || previousRole.current === 'kiosk') void refresh(); };
-        const timer = setInterval(poll, 2000);
+        const timer = setInterval(poll, pollInterval);
+        const onLogin = (event: StorageEvent) => { if (event.key === 'guiche:login') poll(); };
+        window.addEventListener('storage', onLogin);
+        window.addEventListener('online', poll);
         document.addEventListener('visibilitychange', poll);
-        return () => { clearTimeout(initial); clearInterval(timer); document.removeEventListener('visibilitychange', poll); lifecycle.current++; };
-    }, [refresh, view]);
+        return () => {
+            clearInterval(timer);
+            window.removeEventListener('storage', onLogin);
+            window.removeEventListener('online', poll);
+            document.removeEventListener('visibilitychange', poll);
+        };
+    }, [refresh, view, pollInterval]);
     async function exportHistory() { setBusy(true); setError(''); try {
         const r = await fetch('/api/queue?export=xlsx&day=' + encodeURIComponent(day || data.day || ''));
         if (!r.ok) {
@@ -190,7 +204,7 @@ export default function Home() {
  </div>}</div>;
     }
     return <div className="shell"><aside><div className="brand"><HeartPulse /> guichê</div><small>UNIDADE DE ATENDIMENTO</small><nav>{nav.map(([id, label, Icon]) => <button key={id} className={view === id ? 'active' : ''} onClick={() => { if (id === 'tv') {
-        window.open('/?panel=tv', '_blank', 'noopener');
+        window.open('/guiche?panel=tv', '_blank', 'noopener');
         return;
     } setView(id); setNotice(''); setError(''); }}><Icon />{label}</button>)}</nav><div style={{ position: 'absolute', bottom: 30, fontSize: 13, maxWidth: 190, overflowWrap: 'anywhere' }}>{me.name}<p style={{ color: '#b4cbd5' }}>{admin ? 'Administração' : SERVICES[me.role as Service] || 'Recepção'}</p><button className="secondary" onClick={() => void signOut()}>Sair da conta</button></div></aside><main><header><span>UNIDADE DE ATENDIMENTO</span><span>{online ? 'Conectado · atualização automática' : 'Sem conexão'}</span></header><section className="heading"><div><p className="eyebrow">{view === 'reception' ? 'RECEPÇÃO' : view === 'operator' ? 'ATENDIMENTO' : view === 'history' ? 'HISTÓRICO' : 'ADMINISTRAÇÃO'}</p><h1>{view === 'reception' ? <>Um bom atendimento<br />começa aqui.</> : view === 'operator' ? 'Sua fila, no seu ritmo.' : view === 'history' ? 'Cada atendimento registrado.' : 'Equipe e acessos.'}</h1><p>{view === 'reception' ? 'Registre a chegada e encaminhe o paciente para a fila certa.' : view === 'operator' ? 'Chame o próximo paciente quando houver disponibilidade.' : view === 'history' ? 'Consulte o movimento completo de cada dia.' : 'Defina a atividade e o local de atendimento de cada responsável.'}</p></div><b>{date(data.day || '')}</b></section>{!online && <div className="error" role="alert">Conexão interrompida. As informações podem estar desatualizadas.</div>}{error && <div className="error" role="alert">{error}</div>}{notice && <div className="notice" role="status">{notice}</div>}
  {view === 'reception' && <><DeviceControls /><div className="stats">{Object.entries(SERVICES).map(([id, name]) => <div className={'stat ' + id} key={id}><span>{name}</span><strong>{waiting.filter(p => p.service === id).length} <small>aguardando</small></strong></div>)}</div><div className="columns"><section className="card"><h2>Novo paciente</h2><form onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; const f = new FormData(form); if (await act({ action: 'create', name: f.get('name'), service, priority: f.get('priority') === 'on', next: f.getAll('next') }))

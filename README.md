@@ -1,10 +1,26 @@
-# Guichê — versão 1.1.2
+# Guichê — versão 1.2.0
 
 Sistema local da unidade com usuário e senha, filas por atividade e painel da televisão. Requer Node.js 24 ou superior e dependências instaladas.
 
+## Portal Saúde e endereços
+
+A página inicial `https://chat.saomanuel.sp.gov.br/` apresenta o Portal Saúde, com três abas:
+
+- **Guichê:** `https://chat.saomanuel.sp.gov.br/guiche`, com as contas e sessões já existentes.
+- **Laboratório:** `https://chat.saomanuel.sp.gov.br/lab/`, com autenticação e banco próprios.
+- **Pedidos:** `https://chat.saomanuel.sp.gov.br/pedidos`, reservado com uma página de “Em breve”, sem login por enquanto.
+
+O portal exibe capturas das telas de login; clicar em **Entrar** na prévia ou em **Acessar sistema** abre o sistema correspondente. Não recebe credenciais nem carrega os sistemas em segundo plano. Os nomes, finalidades e caminhos podem ser editados em `public/portal/index.html`, na seção **PERSONALIZE SEUS SISTEMAS AQUI** e no conteúdo estático correspondente. Os caminhos relativos usam o mesmo domínio da instalação, inclusive nos testes locais.
+
+Os endpoints `/api/auth`, `/api/queue` e `/api/chat`, os cookies e os volumes permanecem iguais, preservando os acessos existentes. Atualize atalhos que precisem abrir o Guichê diretamente para `/guiche`. Favoritos antigos da televisão em `/?panel=tv` são redirecionados para `/guiche?panel=tv`. A página inicial continua sendo o portal mesmo quando já existe uma sessão de um dos sistemas.
+
+Na execução integrada, o encaminhador só repassa a sessão do Guichê às suas APIs e a do Laboratório ao serviço correspondente. Também filtra respostas que tentem gravar o cookie do outro serviço. O navegador ainda compartilha a mesma origem. Voltar ao portal mantém as sessões abertas. Em computadores compartilhados, saia de cada sistema ao trocar de usuário.
+
+O portal e Pedidos usam ETag para evitar o reenvio das páginas inalteradas. Reinicie o encaminhador após editar o HTML. Na tela de login do Guichê, a consulta à fila passa de 2 para 30 segundos após confirmação de que não há sessão. O login em outra aba envia um aviso local sem dados pessoais. A fila ativa e os dispositivos aguardando autorização mantêm os 2 segundos.
+
 ## Laboratório municipal em /lab
 
-A imagem Docker também inclui a Agenda Municipal em **https://chat.saomanuel.sp.gov.br/lab/**. A porta externa continua sendo 3000: o inicializador encaminha `/lab` e `/lab/*` ao laboratório e mantém os demais caminhos no Guichê. O endereço e as contas do Guichê permanecem os mesmos. Os dois serviços usam bancos, cookies e permissões independentes; a interrupção de um retorna indisponibilidade somente para o respectivo caminho e o inicializador tenta reiniciá-lo.
+A imagem Docker também inclui a Agenda Municipal, identificada como **Laboratório** no portal, em **https://chat.saomanuel.sp.gov.br/lab/**. A porta externa continua sendo 3000: o inicializador encaminha `/lab` e `/lab/*` ao laboratório e as rotas do Guichê ao Next.js. O encaminhador entrega diretamente o portal e Pedidos, inclusive durante reinicializações do Next.js. As contas do Guichê permanecem as mesmas. Os dois serviços usam bancos, cookies e permissões independentes; a interrupção de um retorna indisponibilidade somente para o respectivo caminho e o inicializador tenta reiniciá-lo.
 
 No primeiro acesso ao laboratório, se ainda não existir administrador não removido, a página abre o cadastro do ADMIN com nome, usuário, senha e confirmação. Depois de cadastrar, volta ao login e fecha o cadastro inicial. A senha deve ter pelo menos 12 caracteres. Não é preciso configurar senha no Docker nem consultar arquivos no contêiner. Em instalações já configuradas, nenhum administrador, senha ou histórico é alterado; inclusive administradores desativados mantêm o login normal.
 

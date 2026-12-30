@@ -21,6 +21,8 @@ export function Login() {
         return;
     } setBusy(true); setError(''); try {
         await authAction({ action: bootstrap ? 'bootstrap' : 'login', username: f.get('username'), password: f.get('password') });
+        // Wake other Guichê tabs without sharing credentials or account details.
+        try { localStorage.setItem('guiche:login', String(Date.now())); } catch { /* polling fallback */ }
         window.location.reload();
     }
     catch (e) {

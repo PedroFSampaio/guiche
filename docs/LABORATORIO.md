@@ -1,6 +1,6 @@
 # Integração do laboratório
 
-O Guichê continua em `https://chat.saomanuel.sp.gov.br/`. O laboratório está preparado para `https://chat.saomanuel.sp.gov.br/lab/`, com redirecionamento de `/lab` para `/lab/`.
+O Portal Saúde ocupa `https://chat.saomanuel.sp.gov.br/` e abre o Guichê em `https://chat.saomanuel.sp.gov.br/guiche`. O laboratório mantém `https://chat.saomanuel.sp.gov.br/lab/`, com redirecionamento de `/lab` para `/lab/`. O espaço futuro Pedidos fica em `/pedidos`, sem autenticação por enquanto. O portal não cria nem compartilha sessões entre os sistemas.
 
 ## Execução
 
